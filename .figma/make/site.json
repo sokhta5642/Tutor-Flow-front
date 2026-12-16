@@ -1,0 +1,10 @@
+{
+  "description": "A teaching workspace for private tutors to manage students, schedule lessons, track learning progress, assign homework, and organize materials in one place.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
