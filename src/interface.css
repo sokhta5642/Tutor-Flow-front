@@ -1,0 +1,686 @@
+html {
+  scroll-padding-block: 82px calc(var(--nav-height) + 100px);
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+body {
+  accent-color: var(--action);
+}
+button,
+input,
+textarea,
+select {
+  touch-action: manipulation;
+}
+button,
+.btn {
+  touch-action: manipulation;
+}
+.app-shell :is(input, textarea, select) {
+  color: var(--text);
+}
+.app-shell
+  :is(
+    input:not([type='checkbox'], [type='radio']),
+    textarea,
+    select,
+    .search-field,
+    .upload-zone,
+    form[role='search'],
+    .btn.secondary,
+    .palette-options button
+  ) {
+  border-color: var(--control-border);
+}
+.app-shell :is(input, select, textarea)[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.app-shell :is(input, select, textarea):disabled,
+.app-shell .btn:disabled {
+  background-color: var(--control-disabled);
+  color: var(--sub);
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.app-shell :is(.search-field, form[role='search']):focus-within,
+.app-shell .upload-zone:focus-within {
+  outline: 2px solid var(--control-focus);
+  outline-offset: 2px;
+}
+.app-shell :is(.search-field, form[role='search']) input:focus-visible {
+  outline: none;
+}
+.app-shell
+  :is(.lesson-list, .dash-metrics, .table-card, .timetable, .month, .strip)
+  button:focus-visible {
+  outline-offset: -3px;
+}
+.app-shell .toast button:focus-visible {
+  outline-color: var(--mint);
+}
+.app-shell :is(.tabs, .settings-nav, .segmented) button:enabled:not(.active):hover,
+.app-shell .btn.secondary:enabled:hover {
+  background-color: var(--control-hover);
+}
+.app-shell :is(.homework-card, .material-card) :is(h2, h3),
+.app-shell .notes-panel h2 {
+  font-size: var(--type-title);
+  font-weight: 800;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.homework-card {
+  display: flex;
+  flex-direction: column;
+}
+.homework-top {
+  align-items: center;
+}
+.content:focus {
+  outline: none;
+}
+.homework-card > p {
+  white-space: pre-line;
+  text-wrap: pretty;
+  flex: 1;
+}
+.homework-card .deadline {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.homework-card .deadline span {
+  white-space: nowrap;
+}
+.app-shell .material-card :is(h2, h3) a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
+  text-underline-offset: 3px;
+}
+.app-shell input::placeholder,
+.app-shell textarea::placeholder {
+  color: var(--sub);
+  opacity: 1;
+}
+.app-shell :is(.card, .table-card, .material-card, .homework-card, .mini-stats) {
+  border-radius: var(--panel-radius);
+  box-shadow: var(--shadow);
+  border-color: color-mix(in srgb, var(--border) 74%, var(--white));
+}
+.app-shell .btn {
+  border-radius: var(--control-radius);
+  gap: 7px;
+}
+.app-shell .btn.primary:enabled {
+  background: var(--action);
+  box-shadow: var(--shadow-action);
+}
+.app-shell .btn.primary:enabled:hover {
+  background: var(--forest);
+}
+.app-shell :is(.badge, .assigned-to) {
+  border-radius: 8px;
+  font-size: var(--type-caption);
+}
+.app-shell .icon-btn {
+  display: inline-grid;
+  place-items: center;
+}
+.app-shell .nav-group button i,
+.app-shell .teacher-avatar {
+  background: var(--mint);
+  color: var(--forest);
+}
+.app-shell .nav-group button.active {
+  background: var(--nav-selected);
+  box-shadow: inset 3px 0 var(--mint);
+}
+.app-shell .nav-group button,
+.app-shell .profile span {
+  color: var(--nav-text);
+}
+.app-shell .sidebar .nav-group > p {
+  font-size: 10px;
+  letter-spacing: 1.55px;
+  color: var(--nav-caption);
+}
+.app-shell .brand-mark span {
+  background: var(--mint);
+}
+.app-shell .brand-mark span:first-child {
+  opacity: 0.68;
+}
+.app-shell .brand-mark span:last-child {
+  opacity: 0.82;
+}
+.app-shell .avatar {
+  background: var(--control-selected);
+  color: var(--accent-ink);
+  border-radius: 50%;
+}
+.app-shell .avatar[data-avatar='1'] {
+  color: var(--avatar-1);
+  background: var(--avatar-bg-1);
+}
+.app-shell .avatar[data-avatar='2'] {
+  color: var(--avatar-2);
+  background: var(--avatar-bg-2);
+}
+.app-shell .avatar[data-avatar='3'] {
+  color: var(--avatar-3);
+  background: var(--avatar-bg-3);
+}
+.app-shell .avatar[data-avatar='4'] {
+  color: var(--avatar-4);
+  background: var(--avatar-bg-4);
+}
+.app-shell .avatar.small {
+  font-size: var(--type-caption);
+}
+.app-shell .tabs button.active {
+  color: var(--accent-ink);
+  border-color: var(--accent-ink);
+}
+.app-shell .segmented button.active,
+.app-shell .settings-nav button.active {
+  color: var(--accent-ink);
+  font-weight: 800;
+}
+.settings-panel {
+  container-type: inline-size;
+}
+.app-shell .palette-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0 24px;
+}
+@container (min-width: 580px) {
+  .app-shell .palette-options {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.palette-options button {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 13px;
+  font-weight: 700;
+  display: grid;
+  align-content: start;
+  text-wrap: balance;
+}
+.palette-options button[aria-pressed='true'] {
+  border-color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--accent-ink);
+}
+.palette-options i {
+  display: block;
+  height: 28px;
+  border-radius: 7px;
+  background: linear-gradient(110deg, var(--forest) 60%, var(--mint) 60%);
+  margin-bottom: 10px;
+}
+.app-shell .toggle-list i:after {
+  background: var(--switch-thumb);
+}
+.app-shell .toast {
+  padding: 9px 16px;
+  min-height: 50px;
+  border: 1px solid var(--on-action-border);
+}
+.app-shell .toast span {
+  background: var(--mint);
+  color: var(--forest);
+}
+.app-shell .modal {
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+.app-shell .modal[open],
+.toast,
+.search-actions,
+.content > :not(dialog) {
+  animation: enter-ui 0.19s ease-out;
+}
+@keyframes enter-ui {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.skeleton:after {
+  content: '';
+  display: block;
+  width: min(600px, 90%);
+  height: 150px;
+  border-radius: var(--panel-radius);
+  background:
+    linear-gradient(105deg, transparent 30%, var(--tint), transparent 70%) 0 0 / 220% 100%,
+    repeating-linear-gradient(var(--white) 0 40px, var(--bg) 40px 52px);
+  animation: shine 1.3s linear infinite;
+}
+@keyframes shine {
+  to {
+    background-position: -220% 0;
+  }
+}
+.search-actions {
+  position: absolute;
+  inset: calc(100% + 6px) 0 auto;
+  padding: 6px;
+  z-index: 20;
+}
+:is(.quick-list, .search-actions) button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  min-height: 48px;
+  padding: 7px 10px;
+  border-radius: 9px;
+}
+:is(.quick-list, .search-actions) button:hover {
+  background: var(--control-selected);
+}
+.bottom-nav,
+.quick-add,
+.rail-toggle,
+.app-shell .filter-trigger,
+.mobile-student {
+  display: none;
+}
+.inline-filters {
+  display: contents;
+}
+@media (min-width: 901px) {
+  .app-shell .content {
+    padding: 28px var(--gutter) 54px;
+  }
+  .rail-toggle {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 40px;
+    margin-left: auto;
+    border-radius: 8px;
+  }
+  .rail-toggle:hover {
+    background: var(--on-action-border);
+  }
+  .sidebar {
+    padding-top: 16px;
+  }
+  .brand {
+    padding-bottom: 22px;
+  }
+  :root[data-rail='small'] .sidebar {
+    width: 78px;
+    padding-inline: 12px;
+  }
+  :root[data-rail='small'] .main {
+    padding-left: 78px;
+  }
+  :root[data-rail='small']
+    .sidebar
+    :is(
+      .brand strong,
+      .brand-mark,
+      .nav-group p,
+      .nav-group button span,
+      .nav-group i,
+      .profile div:nth-child(2),
+      .profile svg
+    ) {
+    display: none;
+  }
+  :root[data-rail='small'] .sidebar :is(.nav-group button, .profile) {
+    justify-content: center;
+  }
+}
+@media (min-width: 621px) and (max-width: 1024px) {
+  .app-shell .modal[open]:has(> form) {
+    margin: 0 0 0 auto;
+    min-height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 18px 0 0 18px;
+  }
+  .app-shell .topbar {
+    padding: 0 15px;
+    gap: 6px;
+  }
+  .app-shell .space-select {
+    max-width: 125px;
+  }
+}
+@media (min-width: 621px) {
+  .workspace-choice {
+    flex-shrink: 0;
+  }
+  .top-search {
+    width: 280px;
+  }
+}
+@media (min-width: 621px) and (max-width: 700px), (min-width: 901px) and (max-width: 980px) {
+  .workspace-choice > :not(select) {
+    display: none;
+  }
+}
+@media (min-width: 621px) and (max-width: 1023px) {
+  .main:has(.save-lesson) + .toast {
+    top: 76px;
+    bottom: auto;
+  }
+}
+@media (max-width: 620px) {
+  .app-shell .main {
+    padding-bottom: var(--nav-height);
+  }
+  .app-shell .content {
+    padding-bottom: 30px;
+  }
+  .app-shell .sidebar {
+    padding-block: calc(16px + env(safe-area-inset-top)) calc(18px + env(safe-area-inset-bottom));
+  }
+  .app-shell .topbar {
+    padding: env(safe-area-inset-top) 10px 0;
+    height: calc(58px + env(safe-area-inset-top));
+  }
+  .app-shell .topbar form {
+    padding: 0 8px;
+  }
+  .app-shell .topbar .absolute:has(> button) {
+    position: fixed;
+    inset: calc(60px + env(safe-area-inset-top)) 10px auto;
+    width: auto;
+    max-height: 55dvh;
+    overflow: auto;
+  }
+  .app-shell .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 19;
+    background: var(--white);
+    border-top: 1px solid var(--border);
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-nav);
+  }
+  .bottom-nav button {
+    min-height: 56px;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 4px;
+    color: var(--sub);
+    border-radius: 12px;
+    font-size: clamp(10px, 2.85vw, 12px);
+    font-weight: 700;
+  }
+  .bottom-nav button:is([aria-current], .active) {
+    background: var(--control-selected);
+    color: var(--accent-ink);
+  }
+  .quick-add {
+    display: grid;
+    place-items: center;
+    flex: none;
+    background: var(--action);
+    color: var(--on-action);
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    box-shadow: var(--shadow-quick);
+  }
+  .app-shell .searching > :not(.top-search),
+  .main:has(input:focus:not([type='checkbox'], [type='radio']), textarea:focus) .bottom-nav {
+    display: none;
+  }
+  .app-shell .workspace-choice {
+    flex: 1;
+  }
+  .app-shell .workspace-choice .space-select {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    padding-left: 4px;
+    font-weight: 700;
+    color: var(--accent-ink);
+    text-overflow: ellipsis;
+    font-size: var(--type-body);
+  }
+  .app-shell .topbar:not(.searching) .menu-btn {
+    display: grid;
+    place-items: center;
+  }
+  .app-shell .sidebar {
+    width: min(300px, 90vw);
+    overscroll-behavior: contain;
+  }
+  .app-shell .sidebar .brand {
+    padding: 0 0 16px 10px;
+  }
+  .app-shell .nav-group button {
+    min-height: 46px;
+  }
+  .app-shell .mobile-close {
+    place-items: center;
+    margin-left: auto;
+  }
+  .app-shell .person-line {
+    min-height: var(--target);
+  }
+  .app-shell .calendar .page-header p {
+    font-size: 13px;
+  }
+  .app-shell .calendar .page-header {
+    gap: 7px;
+    align-items: center;
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .app-shell .calendar .page-header .btn {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+  .app-shell .calendar .page-header p {
+    display: none;
+  }
+  .app-shell .calendar .day-title {
+    font-size: var(--type-body);
+  }
+  .app-shell .calendar .period h2 {
+    font-size: var(--type-body);
+    text-transform: none;
+  }
+  .app-shell .calendar .agenda .day-title {
+    text-transform: none;
+  }
+  .app-shell .calendar .agenda .day-title:first-letter {
+    text-transform: uppercase;
+  }
+  .app-shell .calendar .agenda details summary {
+    min-height: var(--target);
+  }
+  .app-shell .modal .modal-actions > button {
+    flex: 1;
+  }
+  .app-shell .quick-add:focus-visible {
+    outline-offset: 1px;
+  }
+  .app-shell .homework-card .btn {
+    width: 100%;
+  }
+  .app-shell .toast {
+    bottom: calc(var(--nav-height) + 12px);
+  }
+  .main:has(.save-lesson) + .toast {
+    top: calc(64px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .inline-filters {
+    display: none;
+  }
+  .app-shell .filter-trigger {
+    display: inline-flex;
+  }
+  .app-shell .filter-trigger.filtered {
+    background: var(--control-selected);
+    color: var(--accent-ink);
+  }
+  .app-shell .list-toolbar {
+    display: flex;
+    gap: 8px;
+  }
+  .app-shell .list-toolbar .search-field {
+    min-width: 120px;
+    flex: 1;
+  }
+  .app-shell .main :is(input:not([type='checkbox'], [type='radio']), select, textarea),
+  .app-shell form[autocomplete] input {
+    font-size: var(--type-title);
+  }
+  .app-shell .page-header h1 {
+    font-size: 23px;
+  }
+  .app-shell .page-header {
+    margin-bottom: 16px;
+  }
+  .app-shell .modal[open] {
+    margin: auto 0 0;
+    max-width: 100%;
+    width: 100%;
+    border-radius: 20px 20px 0 0;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    max-height: var(--visible-height, 100dvh);
+    top: var(--visible-top, 0px);
+    bottom: auto;
+    translate: 0 0;
+  }
+  .app-shell .modal[open]:not(:has(> form)) {
+    top: auto;
+    bottom: 0;
+  }
+  .app-shell .modal[open]:has(> form) {
+    border-radius: 0;
+    height: var(--visible-height, 100dvh);
+    padding-top: env(safe-area-inset-top);
+  }
+  .app-shell .modal-head {
+    padding-block: 10px;
+    position: sticky;
+    top: 0;
+    background: var(--white);
+    z-index: 3;
+    align-items: center;
+  }
+  .app-shell .modal-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--white);
+    padding-block: 10px;
+  }
+  .app-shell .clash + .modal-actions {
+    position: static;
+  }
+  .app-shell .modal-actions button,
+  .app-shell .goal label,
+  .notes-panel button,
+  .app-shell .tabs button {
+    min-height: var(--target);
+  }
+  .app-shell .modal :is(input, select, textarea) {
+    scroll-margin-block: 72px 95px;
+  }
+  .app-shell .mobile-student {
+    width: 100%;
+    background: var(--white);
+    padding: 14px 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .mobile-student small {
+    font-size: var(--type-caption);
+    display: block;
+    color: var(--sub);
+    margin-top: 3px;
+  }
+  .mobile-student .when {
+    margin-left: auto;
+    text-align: right;
+    font-size: 13px;
+    flex-shrink: 0;
+    color: var(--accent-ink);
+  }
+  .mobile-student strong {
+    font-weight: 800;
+  }
+  .app-shell .student-table.table-row {
+    display: none;
+  }
+  .app-shell .table-card {
+    overflow: hidden;
+  }
+  .app-shell .panel > div:first-child {
+    padding: 12px 14px;
+  }
+  .app-shell .panel .record {
+    padding: 12px 14px;
+    gap: 9px;
+  }
+  .app-shell .panel .record > span {
+    min-width: 0;
+  }
+  .app-shell .tabs {
+    gap: 12px;
+  }
+  .app-shell .tabs button {
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-shell * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.app-shell .btn.destructive {
+  background: var(--danger);
+  color: var(--red);
+  border: 1px solid currentColor;
+}
+.app-shell .btn.destructive:hover {
+  text-decoration: underline;
+}
+.app-shell .topbar > button[aria-label='Настройки профиля'] {
+  width: var(--target);
+  height: var(--target);
+}
+.app-shell .topbar button[aria-label='Уведомления'] > span {
+  width: 8px;
+  height: 8px;
+  right: 8px;
+  top: 5px;
+}
+.app-shell .homework-card .person-line {
+  min-height: var(--target);
+}
+.app-shell .modal-actions {
+  flex-wrap: wrap;
+}
+.app-shell .modal-actions button {
+  white-space: normal;
+  max-width: 100%;
+}

@@ -1,0 +1,3 @@
+src/shared/generated.ts
+public/mockServiceWorker.js
+docs/openapi.yaml

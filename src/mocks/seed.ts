@@ -1,0 +1,196 @@
+import type { Workspace, Session } from '../shared/schema'
+import { dayKey, shift } from '../shared/domain'
+
+export const account: Session = {
+  userId: 1,
+  workspaces: [
+    { id: 'main', name: 'Основное', role: 'owner' },
+    { id: 'practice', name: 'Практика', role: 'owner' },
+    { id: 'sample', name: 'Только просмотр', role: 'reader' },
+  ],
+}
+export function seed(key: string): Workspace {
+  const date = (offset: number) => shift(dayKey(), offset)
+  const name = account.workspaces.find((w) => w.id === key)!.name
+  const settings: Workspace['settings'] = {
+    name,
+    first: 'Анна',
+    last: 'Смирнова',
+    email: 'anna@example.org',
+    phone: '+7 000 120-45-80',
+    about: 'Преподаватель математики и физики. Опыт работы — 8 лет.',
+    photo: '',
+    duration: 60,
+    start: '14:00',
+    end: '20:00',
+    weekends: true,
+    highlight: false,
+    remind: true,
+    late: true,
+    review: true,
+  }
+  if (key === 'practice') return { settings, students: [], lessons: [], homework: [], materials: [] }
+  const students: Workspace['students'] = [
+    ['Максим', 'Иванов', 'Математика', '7', 'Стабильный прогресс'],
+    ['София', 'Петрова', 'Математика', '5', 'Нужно повторение'],
+    ['Артём', 'Соколов', 'Физика', '9', 'Хороший темп'],
+    ['Елизавета', 'Кузнецова', 'Математика', '8', 'Высокий результат'],
+    ['Даниил', 'Морозов', 'Подготовка к ОГЭ', '9', 'Требует внимания'],
+  ].map(([first, last, subject, grade, status], i) => ({
+    id: i + 1,
+    first,
+    last,
+    subject,
+    grade: grade + ' класс',
+    status,
+    email: 'parent' + i + '@example.org',
+    phone: '+7 000 000-00-0' + i,
+    about: '',
+    notes: [],
+    goals: [],
+    progress: [],
+  }))
+  students[0].goals = [
+    { title: 'Решать линейные уравнения', done: true },
+    { title: 'Подготовиться к контрольной', done: false },
+  ]
+  students[0].progress = [
+    {
+      date: date(-4),
+      topic: 'Системы уравнений',
+      level: 'Нужно повторить',
+      comment: 'Повторить метод подстановки',
+    },
+  ]
+  return {
+    settings,
+    students,
+    lessons: [
+      {
+        id: 1,
+        studentId: 1,
+        date: date(0),
+        time: '15:00',
+        topic: 'Линейные уравнения',
+        status: 'Запланирован',
+        duration: 60,
+      },
+      {
+        id: 2,
+        studentId: 2,
+        date: date(0),
+        time: '17:30',
+        topic: 'Обыкновенные дроби',
+        status: 'Запланирован',
+        duration: 60,
+      },
+      {
+        id: 3,
+        studentId: 3,
+        date: date(1),
+        time: '16:00',
+        topic: 'Законы Ньютона',
+        status: 'Запланирован',
+        duration: 90,
+      },
+      {
+        id: 4,
+        studentId: 4,
+        date: date(2),
+        time: '18:00',
+        topic: 'Квадратные уравнения',
+        status: 'Перенесён',
+        duration: 60,
+      },
+      {
+        id: 5,
+        studentId: 5,
+        date: date(-1),
+        time: '15:30',
+        topic: 'Задания 6–9',
+        status: 'Завершён',
+        duration: 90,
+        attendance: 'Присутствовал',
+      },
+      {
+        id: 6,
+        studentId: 1,
+        date: date(-4),
+        time: '16:00',
+        topic: 'Системы уравнений',
+        status: 'Завершён',
+        duration: 60,
+        attendance: 'Присутствовал',
+        mastery: 'Нужно повторить',
+      },
+    ],
+    homework: [
+      {
+        id: 1,
+        studentId: 1,
+        title: 'Линейные уравнения: № 124–132',
+        assigned: date(-4),
+        due: date(0),
+        status: 'На проверке',
+        description: 'Решить уравнения и отметить задания, вызвавшие трудности.',
+        comment: '',
+      },
+      {
+        id: 2,
+        studentId: 2,
+        title: 'Действия с дробями',
+        assigned: date(-5),
+        due: date(-1),
+        status: 'В работе',
+        description: 'Рабочая тетрадь, страницы 42–43.',
+        comment: '',
+      },
+      {
+        id: 3,
+        studentId: 3,
+        title: 'Силы в природе',
+        assigned: date(-6),
+        due: date(1),
+        status: 'В работе',
+        description: 'Подготовить таблицу и решить две задачи.',
+        comment: '',
+      },
+      {
+        id: 4,
+        studentId: 5,
+        title: 'Пробный вариант ОГЭ №4',
+        assigned: date(-1),
+        due: date(3),
+        status: 'В работе',
+        description: 'Выполнить первую часть с ограничением 70 минут.',
+        comment: '',
+      },
+      {
+        id: 5,
+        studentId: 4,
+        title: 'Теорема Виета',
+        assigned: date(-8),
+        due: date(-2),
+        status: 'Выполнено',
+        description: 'Задачи повышенной сложности.',
+        comment: '',
+      },
+    ],
+    materials: [
+      ['Линейное уравнение', 'Алгебра'],
+      ['Дробь', 'Математика'],
+      ['Законы Ньютона', 'Физика'],
+      ['Квадратное уравнение', 'Алгебра'],
+    ].map(([title, category], i) => ({
+      id: i + 1,
+      title,
+      category,
+      date: date(-6 - i),
+      studentIds: [i + 1],
+      type: 'Ссылка',
+      url: 'https://ru.wikipedia.org/wiki/' + encodeURIComponent(title),
+      filename: '',
+      file: '',
+    })),
+  }
+}

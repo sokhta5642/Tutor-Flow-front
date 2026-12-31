@@ -1,27 +1,55 @@
 {
-  "name": "figma-make-app",
+  "name": "tutorflow",
   "private": true,
   "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:mock": "vite build --mode mock",
+    "test:production": "npm run build && playwright test --config playwright.production.ts",
     "preview": "vite preview",
-    "format": "oxfmt"
+    "format": "prettier --write src tests scripts",
+    "typecheck": "vue-tsc --noEmit",
+    "lint": "eslint src tests scripts",
+    "test": "vitest run tests/unit",
+    "e2e": "playwright test",
+    "contract": "node scripts/contract.mjs && openapi-typescript docs/openapi.yaml -o src/shared/generated.ts",
+    "check": "npm run typecheck && npm run lint && npm test && npm run build"
   },
   "dependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "@fontsource-variable/manrope": "^5.3.2",
+    "@tanstack/vue-query": "^5.108.9",
+    "idb-keyval": "^6.3.0",
+    "pinia": "^3.0.4",
+    "vee-validate": "^4.15.1",
+    "vue": "^3.5.48",
+    "vue-router": "^4.6.5",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^6.0.0",
-    "tailwindcss": "^4.0.0",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/vite": "^4.0.0",
-    "oxfmt": "^0.76.0",
+    "@types/node": "^22.0.0",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "jsdom": "^27.4.0",
+    "msw": "^2.15.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.3",
+    "tailwindcss": "^4.0.0",
     "typescript": "^5.7.0",
-    "vite": "^8.1.7"
+    "typescript-eslint": "^8.76.0",
+    "vite": "^8.1.7",
+    "vitest": "^4.1.12",
+    "vue-tsc": "^3.4.3",
+    "yaml": "^2.9.1"
+  },
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
   }
 }
