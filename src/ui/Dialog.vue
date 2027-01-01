@@ -15,6 +15,9 @@ const el = ref<HTMLDialogElement>(),
   id = useId()
 const changed = ref(false)
 const ask = ref(false)
+function markChanged() {
+  changed.value = true
+}
 function close() {
   if (props.busy) return
   if (props.guard && changed.value) ask.value = true
@@ -67,9 +70,9 @@ onBeforeUnmount(() => {
     :aria-describedby="workspace && caption ? id + '-space' : undefined"
     class="modal fixed inset-0 m-auto max-w-[calc(100%-24px)] backdrop:bg-slate-900/45"
     @cancel.prevent.stop="close"
-    @input="changed = true"
-    @change="changed = true"
-    @drop="changed = true"
+    @input="markChanged"
+    @change="markChanged"
+    @drop="markChanged"
   >
     <div class="modal-head border-b border-[var(--border)] pb-3">
       <div class="min-w-0">
@@ -83,11 +86,11 @@ onBeforeUnmount(() => {
           {{ caption }}
         </p>
       </div>
-      <button aria-label="Закрыть окно" class="icon-btn" :disabled="busy" @click="close">
+      <button type="button" aria-label="Закрыть окно" class="icon-btn" :disabled="busy" @click="close">
         <Icon name="close" />
       </button>
     </div>
-    <slot />
+    <slot :markChanged="markChanged" />
     <p v-if="error" role="alert" class="mt-3 text-red-800">{{ error }}</p>
     <Dialog v-if="ask" title="Закрыть без сохранения?" @close="ask = false">
       <p>Изменения в форме «{{ title }}» будут потеряны.</p>

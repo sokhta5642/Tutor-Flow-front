@@ -37,6 +37,20 @@ const removing = computed(() => {
     detail: 'Задание и комментарий исчезнут из профиля ученика.',
   }
 })
+const dependencies = computed(() => {
+  if (props.kind !== 'students' || !props.id) return []
+  const id = props.id
+  return [
+    { tab: 'Уроки', count: db.value.lessons.filter((l) => l.studentId === id).length },
+    { tab: 'Домашние задания', count: db.value.homework.filter((h) => h.studentId === id).length },
+    { tab: 'Материалы', count: db.value.materials.filter((m) => m.studentIds.includes(id)).length },
+  ].filter((group) => group.count)
+})
+const linkedLessons = computed(() =>
+  props.kind === 'materials' && props.id
+    ? db.value.lessons.filter((l) => l.materialId === props.id)
+    : [],
+)
 const confirm = ref(false)
 async function remove() {
   const { kind, id } = props
@@ -76,7 +90,13 @@ async function remove() {
   </div>
   <Dialog
     v-if="confirm"
-    :title="removing?.title || 'Удалить запись?'"
+    :title="
+      linkedLessons.length
+        ? 'Материал используется в уроках'
+        : dependencies.length
+          ? 'У ученика есть связанные записи'
+          : removing?.title || 'Удалить запись?'
+    "
     :error="error"
     :busy="busy"
     @close="
@@ -87,24 +107,59 @@ async function remove() {
     "
   >
     <strong>{{ removing?.label }}</strong>
-    <p class="my-2">{{ removing?.detail }}</p>
-    <p>Отменить действие будет невозможно.</p>
-    <div class="modal-actions">
-      <button
-        type="button"
-        class="btn secondary"
-        @click="
-          () => {
-            confirm = false
-            error = ''
-          }
-        "
+    <template v-if="dependencies.length || linkedLessons.length">
+      <p v-if="linkedLessons.length" class="my-2">
+        Откройте каждый урок в новой вкладке. В разделе «План и материалы» выберите «Не выбран» и
+        сохраните урок.
+      </p>
+      <p v-else class="my-2">Сначала разберите связанные записи. Разделы откроются в новой вкладке.</p>
+      <RouterLink
+        v-for="lesson in linkedLessons"
+        :key="lesson.id"
+        :to="{ name: 'lesson', params: { id: lesson.id } }"
+        target="_blank"
+        rel="noopener"
+        class="flex items-center min-h-11 underline text-[var(--accent-ink)]"
       >
-        Оставить
-      </button>
-      <button type="button" class="btn destructive" :disabled="busy" @click="remove">
-        Подтвердить удаление
-      </button>
-    </div>
+        {{ name(lesson.studentId) }} · {{ lesson.topic }} · {{ lesson.date }}, {{ lesson.time }}
+      </RouterLink>
+      <RouterLink
+        v-for="group in dependencies"
+        :key="group.tab"
+        :to="{ name: 'student', params: { id }, query: { tab: group.tab } }"
+        target="_blank"
+        rel="noopener"
+        class="flex items-center min-h-11 underline text-[var(--accent-ink)]"
+      >
+        {{ group.tab }} ({{ group.count }})
+      </RouterLink>
+      <div class="modal-actions">
+        <button type="button" class="btn secondary" @click="confirm = false">
+          {{ linkedLessons.length ? 'Вернуться к материалу' : 'Вернуться к профилю' }}
+        </button>
+      </div>
+    </template>
+    <template v-else>
+      <p class="my-2">{{ removing?.detail }}</p>
+      <p>Отменить действие будет невозможно.</p>
+      <div class="modal-actions">
+        <button
+          type="button"
+          class="btn secondary"
+          :disabled="busy"
+          @click="
+            () => {
+              confirm = false
+              error = ''
+            }
+          "
+        >
+          Оставить
+        </button>
+        <button type="button" class="btn destructive" :disabled="busy" @click="remove">
+          {{ busy ? 'Удаление…' : 'Подтвердить удаление' }}
+        </button>
+      </div>
+    </template>
   </Dialog>
 </template>

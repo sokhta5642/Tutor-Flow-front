@@ -150,6 +150,9 @@ async function save() {
           >
             <i aria-hidden="true" />
             {{ label }} {{ palette === key ? '✓' : '' }}
+            <small v-if="key === 'racing'" class="font-normal text-[var(--sub)]">
+              British Racing Green
+            </small>
           </button>
         </div>
         <label class="grid gap-2 font-bold">

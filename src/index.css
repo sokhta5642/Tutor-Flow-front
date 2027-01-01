@@ -124,7 +124,7 @@
 .nav-group button.active {
   color: var(--on-action);
   background: var(--nav-selected);
-  box-shadow: inset 3px 0 var(--soft);
+  font-weight: 800;
 }
 .nav-group button i {
   margin-left: auto;

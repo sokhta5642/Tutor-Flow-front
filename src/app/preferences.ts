@@ -1,7 +1,7 @@
 import { ref, watch } from 'vue'
 // Раньше «sage» сохранялся автоматически. Новый ключ отличает явный выбор «Шалфея».
 export const palettes = {
-  racing: 'British Racing Green',
+  racing: 'Тёмно-зелёный',
   'sage-green': 'Шалфей',
   blue: 'Черника',
   plum: 'Слива',

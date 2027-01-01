@@ -140,7 +140,7 @@ const save = handleSubmit(async (data) => {
           </select>
         </label>
         <label class="full">
-          Заметки
+          Об ученике
           <textarea
             v-model="about"
             rows="3"

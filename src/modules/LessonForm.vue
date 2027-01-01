@@ -25,10 +25,11 @@ const emit = defineEmits<{ close: []; saved: [data: Draft<'lessons'>] }>()
 const { name, lessons, db, go, run, error, busy, today } = useSpace()
 error.value = ''
 const original = props.lesson
-const suggested =
+const nextSlot =
   original || props.time
     ? undefined
     : availability(db.value.settings, lessons.value, new Date()).suggest(props.date)
+const suggested = !props.date || props.date === nextSlot?.date ? nextSlot : undefined
 const initial = {
   date: suggested?.date ?? props.date ?? today.value,
   time: props.time ?? suggested?.time ?? '',
@@ -159,7 +160,9 @@ async function save(confirmed = false) {
         {{
           suggested
             ? 'Ближайшее свободное время — ' + longDate(suggested.date) + ', ' + suggested.time
-            : 'В расписании нет подходящего окна. Укажите время вручную.'
+            : props.date
+              ? 'На выбранный день нет свободных окон. Укажите время вручную или измените дату.'
+              : 'В расписании нет подходящего окна. Укажите время вручную.'
         }}
       </p>
       <fieldset class="form-grid" :disabled="busy">

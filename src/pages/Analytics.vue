@@ -2,12 +2,15 @@
 import { computed, ref } from 'vue'
 import { useSpace, useFilter } from '../app/workspace'
 import { conducted, shift, format, fullName, attendanceRate, reportingPeriod } from '../shared/domain'
+import StudentForm from '../modules/StudentForm.vue'
+import LessonForm from '../modules/LessonForm.vue'
 import Dialog from '../ui/Dialog.vue'
 import Icon from '../ui/Icon.vue'
 import Panel from '../ui/Panel.vue'
 import Heading from '../ui/Heading.vue'
 import Badge from '../ui/Badge.vue'
-const { lessons, homework, today, name, db, go, statusOf } = useSpace()
+const { lessons, homework, today, name, db, go, statusOf, write } = useSpace()
+const create = ref('')
 const student = useFilter<number>('analytics.student', 0)
 const matches = (item: { studentId: number }) => !student.value || item.studentId === student.value
 const weeks = useFilter<number>('analytics.weeks', 4)
@@ -35,6 +38,8 @@ const breakdown = computed(() => [
 const comparison = computed(() => {
   const previous = reportingPeriod(shift(today.value, -weeks.value * 7), weeks.value)
   const before = lessons.value.filter((l) => matches(l) && conducted(l) && previous(l.date)).length
+  if (!before && !completed.value.length)
+    return 'Для сравнения нужен хотя бы один проведённый урок за два периода'
   const difference = completed.value.length - before
   const change = difference
     ? 'На ' + Math.abs(difference) + (difference > 0 ? ' больше' : ' меньше')
@@ -86,111 +91,126 @@ const progress = computed(() => completed.value.filter((l) => l.mastery).reverse
       </select>
     </div>
   </Heading>
-  <div
-    class="mb-5 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3"
-  >
+  <section v-if="!lessons.length && !homework.length" class="card empty-state">
+    <h2>Пока нет данных для статистики</h2>
+    <p class="my-3">Здесь появятся проведённые уроки, посещаемость и результаты заданий.</p>
+    <button
+      v-if="write"
+      class="btn primary"
+      @click="create = db.students.length ? 'lesson' : 'student'"
+    >
+      {{ db.students.length ? 'Создать урок' : 'Добавить ученика' }}
+    </button>
+    <StudentForm v-if="create === 'student'" @close="create = ''" />
+    <LessonForm v-if="create === 'lesson'" @close="create = ''" />
+  </section>
+  <template v-else>
     <div
-      v-for="[label, value, note] in [
-        ['Проведено уроков', completed.length, comparison],
-        [
-          'Посещаемость',
-          attendance.rate,
-          attendance.present + ' из ' + attendance.marked + ' с отметкой',
-        ],
-        [
-          'Домашние задания',
-          assigned.length ? Math.round((reviewed / assigned.length) * 100) + '%' : '—',
-          'Выдано за период — ' + assigned.length + ', выполнено — ' + reviewed,
-        ],
-      ]"
-      :key="label"
-      class="metric bg-white p-4"
+      class="mb-5 grid grid-cols-1 gap-px overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--border)] sm:grid-cols-3"
     >
-      <strong>{{ label }}</strong>
-      <span class="my-2 block text-3xl font-extrabold">{{ value }}</span>
-      <span class="text-[var(--sub)]">{{ note }}</span>
+      <div
+        v-for="[label, value, note] in [
+          ['Проведено уроков', completed.length, comparison],
+          [
+            'Посещаемость',
+            attendance.rate,
+            attendance.present + ' из ' + attendance.marked + ' с отметкой',
+          ],
+          [
+            'Домашние задания',
+            assigned.length ? Math.round((reviewed / assigned.length) * 100) + '%' : '—',
+            'Выдано за период — ' + assigned.length + ', выполнено — ' + reviewed,
+          ],
+        ]"
+        :key="label"
+        class="metric bg-white p-4"
+      >
+        <strong>{{ label }}</strong>
+        <span class="my-2 block text-3xl font-extrabold">{{ value }}</span>
+        <span class="text-[var(--sub)]">{{ note }}</span>
+      </div>
     </div>
-  </div>
-  <div class="flex flex-wrap gap-x-5 gap-y-2 mb-5 text-[var(--sub)]">
-    <span v-for="[label, value] in breakdown" :key="label">
-      {{ label }}
-      <strong class="text-[var(--text)]">{{ value }}</strong>
-    </span>
-  </div>
-  <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-    <Panel
-      title="Проведённые уроки"
-      hint="Учитываются занятия с присутствием ученика. Выберите неделю для просмотра."
-    >
-      <div class="weekly">
-        <div class="bar-chart" role="list" aria-label="Проведено за неделю">
-          <div
-            v-for="b in bands"
-            :key="b.label"
-            role="listitem"
-            :title="b.range"
-            :style="{ '--ratio': b.count / max }"
-          >
-            <button
-              class="week-button"
-              :aria-label="b.range + ', проведено уроков: ' + b.count"
-              aria-haspopup="dialog"
-              @click="selected = b"
-            ></button>
-            <small aria-hidden="true">
-              <span class="date-short">{{ b.label }}</span>
-              <span class="date-long">{{ b.range }}</span>
-            </small>
-            <strong aria-hidden="true">{{ b.count }}</strong>
-            <i aria-hidden="true" />
+    <div class="flex flex-wrap gap-x-5 gap-y-2 mb-5 text-[var(--sub)]">
+      <span v-for="[label, value] in breakdown" :key="label">
+        {{ label }}
+        <strong class="text-[var(--text)]">{{ value }}</strong>
+      </span>
+    </div>
+    <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <Panel
+        title="Проведённые уроки"
+        hint="Учитываются занятия с присутствием ученика. Выберите неделю для просмотра."
+      >
+        <div class="weekly">
+          <div class="bar-chart" role="list" aria-label="Проведено за неделю">
+            <div
+              v-for="b in bands"
+              :key="b.label"
+              role="listitem"
+              :title="b.range"
+              :style="{ '--ratio': b.count / max }"
+            >
+              <button
+                class="week-button"
+                :aria-label="b.range + ', проведено уроков: ' + b.count"
+                aria-haspopup="dialog"
+                @click="selected = b"
+              ></button>
+              <small aria-hidden="true">
+                <span class="date-short">{{ b.label }}</span>
+                <span class="date-long">{{ b.range }}</span>
+              </small>
+              <strong aria-hidden="true">{{ b.count }}</strong>
+              <i aria-hidden="true" />
+            </div>
           </div>
         </div>
-      </div>
-    </Panel>
-    <Panel title="Темы занятий" hint="По проведённым урокам">
-      <div v-for="[topic, n] in topics" :key="topic" class="record grid-cols-[1fr_auto]">
-        {{ topic }}
-        <strong>{{ n }}</strong>
-      </div>
-      <p v-if="!topics.length" class="p-5">Нет проведённых уроков</p>
-    </Panel>
-    <Panel
-      :title="student ? 'Прогресс ученика' : 'Прогресс учеников'"
-      hint="Отметки уровня из проведённых уроков"
-    >
+      </Panel>
+      <Panel title="Темы занятий" hint="По проведённым урокам">
+        <div v-for="[topic, n] in topics" :key="topic" class="record grid-cols-[1fr_auto]">
+          {{ topic }}
+          <strong>{{ n }}</strong>
+        </div>
+        <p v-if="!topics.length" class="p-5">Нет проведённых уроков</p>
+      </Panel>
+      <Panel
+        :title="student ? 'Прогресс ученика' : 'Прогресс учеников'"
+        hint="Отметки уровня из проведённых уроков"
+      >
+        <button
+          v-for="l in progress"
+          :key="l.id"
+          class="record grid-cols-[1fr_auto]"
+          @click="go('lesson', l.id)"
+        >
+          <span>
+            <strong>{{ name(l.studentId) }}</strong>
+            {{ l.topic }} · {{ format(l.date) }}
+          </span>
+          <Badge :label="l.mastery!" />
+        </button>
+        <p v-if="!progress.length" class="p-5">Нет отметок за период</p>
+      </Panel>
+    </div>
+    <Dialog v-if="selected" :title="selected.range" @close="selected = undefined">
+      <p class="mb-3">
+        {{ student ? name(student) : 'Все ученики' }} · Проведено уроков: {{ selected.count }}
+      </p>
       <button
-        v-for="l in progress"
+        v-for="l in selected.items"
         :key="l.id"
-        class="record grid-cols-[1fr_auto]"
+        class="record grid-cols-[minmax(0,1fr)_auto]"
         @click="go('lesson', l.id)"
       >
         <span>
-          <strong>{{ name(l.studentId) }}</strong>
-          {{ l.topic }} · {{ format(l.date) }}
+          <strong>{{ name(l.studentId) }} · {{ format(l.date) }}, {{ l.time }}</strong>
+          {{ l.topic }} · {{ l.duration }} мин
         </span>
-        <Badge :label="l.mastery!" />
+        <Icon name="arrow" />
       </button>
-      <p v-if="!progress.length" class="p-5">Нет отметок за период</p>
-    </Panel>
-  </div>
-  <Dialog v-if="selected" :title="selected.range" @close="selected = undefined">
-    <p class="mb-3">
-      {{ student ? name(student) : 'Все ученики' }} · Проведено уроков: {{ selected.count }}
-    </p>
-    <button
-      v-for="l in selected.items"
-      :key="l.id"
-      class="record grid-cols-[minmax(0,1fr)_auto]"
-      @click="go('lesson', l.id)"
-    >
-      <span>
-        <strong>{{ name(l.studentId) }} · {{ format(l.date) }}, {{ l.time }}</strong>
-        {{ l.topic }} · {{ l.duration }} мин
-      </span>
-      <Icon name="arrow" />
-    </button>
-    <p v-if="!selected.count">За эту неделю нет проведённых уроков.</p>
-  </Dialog>
+      <p v-if="!selected.count">За эту неделю нет проведённых уроков.</p>
+    </Dialog>
+  </template>
 </template>
 <style scoped>
 .report-filters {

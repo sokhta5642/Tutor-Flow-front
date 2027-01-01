@@ -28,6 +28,9 @@ test('при отправке запроса диалог не закрывае�
     this.open = false
   }
   const w = mount(Dialog, { props: { title: 'Форма', busy: true } })
+  const close = w.get('button[aria-label="Закрыть окно"]')
+  expect(close.attributes('type')).toBe('button')
+  expect(close.attributes('disabled')).toBeDefined()
   await w.trigger('cancel')
   expect(w.emitted('close')).toBeUndefined()
   await w.setProps({ busy: false })

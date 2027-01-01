@@ -133,17 +133,16 @@ button,
   background: var(--mint);
   color: var(--forest);
 }
-.app-shell .nav-group button.active {
-  background: var(--nav-selected);
-  box-shadow: inset 3px 0 var(--mint);
-}
 .app-shell .nav-group button,
 .app-shell .profile span {
   color: var(--nav-text);
 }
+.app-shell .nav-group button.active {
+  color: var(--on-action);
+}
 .app-shell .sidebar .nav-group > p {
-  font-size: 10px;
-  letter-spacing: 1.55px;
+  font-size: var(--type-caption);
+  letter-spacing: 1.4px;
   color: var(--nav-caption);
 }
 .app-shell .brand-mark span {
@@ -271,6 +270,11 @@ button,
     background-position: -220% 0;
   }
 }
+.top-search > .absolute {
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .search-actions {
   position: absolute;
   inset: calc(100% + 6px) 0 auto;
@@ -396,7 +400,8 @@ button,
   .app-shell .topbar form {
     padding: 0 8px;
   }
-  .app-shell .topbar .absolute:has(> button) {
+  .app-shell .topbar .absolute:has(> button),
+  .app-shell .topbar .search-results {
     position: fixed;
     inset: calc(60px + env(safe-area-inset-top)) 10px auto;
     width: auto;

@@ -20,14 +20,17 @@ export function usePin(id: number) {
   const pinned = computed(() =>
     value.value ? student(id)?.notes.find((n) => marker(n) === value.value) : undefined,
   )
-  function togglePin(note: Note) {
+  function setPin(note?: Note) {
     if (!write) return
-    value.value = pinned.value === note ? '' : marker(note)
+    value.value = note ? marker(note) : ''
     try {
       localStorage.setItem(key, value.value)
     } catch {
       /* in memory */
     }
   }
-  return { pinned, togglePin }
+  function togglePin(note: Note) {
+    setPin(pinned.value === note ? undefined : note)
+  }
+  return { pinned, togglePin, setPin }
 }

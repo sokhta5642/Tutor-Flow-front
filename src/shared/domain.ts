@@ -14,10 +14,9 @@ export function shift(key: string, n: number) {
   d.setDate(d.getDate() + n)
   return dayKey(d)
 }
-export const format = (
-  key: string,
-  opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' },
-) => fromKey(key).toLocaleDateString('ru-RU', opts)
+const shortDate = new Intl.DateTimeFormat('ru-RU', { day: 'numeric', month: 'short' })
+export const format = (key: string, opts?: Intl.DateTimeFormatOptions) =>
+  opts ? fromKey(key).toLocaleDateString('ru-RU', opts) : shortDate.format(fromKey(key))
 export const longDate = (key: string) => format(key, { day: 'numeric', month: 'long', year: 'numeric' })
 export function reportingPeriod(today: string, weeks: number) {
   const first = shift(today, 1 - weeks * 7)

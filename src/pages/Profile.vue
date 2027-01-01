@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { draft, useSpace, useFilter } from '../app/workspace'
 import { conducted, attendanceRate, format, fullName, initials, longDate } from '../shared/domain'
 import { attendance, levels, type Student } from '../shared/schema'
@@ -16,7 +16,9 @@ import Panel from '../ui/Panel.vue'
 import Badge from '../ui/Badge.vue'
 import Icon from '../ui/Icon.vue'
 import Materials from './Materials.vue'
-const id = Number(useRoute().params.id)
+const route = useRoute()
+const router = useRouter()
+const id = Number(route.params.id)
 const { student, go, error, write, busy, run, today, statusOf, lessons, homework } = useSpace()
 const s = computed(() => student(id))
 const analyticsStudent = useFilter<number>('analytics.student', 0)
@@ -66,7 +68,7 @@ const topics = computed(
   () =>
     s.value?.progress.filter((p, i, list) => i === list.findIndex((x) => x.topic === p.topic)) || [],
 )
-const { pinned, togglePin } = usePin(id)
+const { pinned, togglePin, setPin } = usePin(id)
 const goalCount = computed(() => s.value?.goals.filter((g) => g.done).length ?? 0)
 const history = computed(() =>
   [
@@ -82,32 +84,34 @@ const history = computed(() =>
       kind: 'Выдано задание',
       open: () => go('homework', undefined, { edit: String(h.id) }),
     })),
-    ...(s.value?.progress ?? []).map((p) => ({
+    ...(s.value?.progress ?? []).map((p, index) => ({
       date: p.date,
       title: p.topic,
       kind: p.level,
-      open: () => {
-        selectTab('Прогресс')
-      },
+      open: () => openHistoryEntry('Прогресс', 'progress-' + index),
     })),
-    ...(s.value?.notes ?? []).map((n) => ({
+    ...(write ? (s.value?.notes ?? []) : []).map((n, index) => ({
       date: n.date,
       title: n.body,
       kind: 'Заметка',
-      open: () => {
-        selectTab('Заметки')
-      },
+      open: () => openHistoryEntry('Заметки', 'note-' + index),
     })),
   ].sort((a, b) => b.date.localeCompare(a.date)),
 )
 const primary = ['Обзор', 'Прогресс', 'Уроки']
-const extra = ['Домашние задания', 'Материалы', 'Заметки', 'Хронология']
+const extra = ['Домашние задания', 'Материалы', ...(write ? ['Заметки'] : []), 'Хронология']
 const tabs = ref<HTMLDivElement>()
 const topicField = ref<HTMLInputElement>()
 const noteField = ref<HTMLTextAreaElement>()
+async function openHistoryEntry(section: string, entryId: string) {
+  await selectTab(section)
+  const entry = document.getElementById(entryId)
+  entry?.focus({ preventScroll: true })
+  entry?.scrollIntoView({ block: 'center' })
+}
 async function selectTab(value: string) {
-  tab.value = value
   modal.value = ''
+  await router.replace({ query: { ...route.query, tab: value === 'Обзор' ? undefined : value } })
   await nextTick()
   const active = tabs.value?.querySelectorAll<HTMLButtonElement>('.active')
   Array.from(active ?? [])
@@ -116,7 +120,7 @@ async function selectTab(value: string) {
   if ((tabs.value?.getBoundingClientRect().top ?? 0) < 70)
     tabs.value?.scrollIntoView({ block: 'start' })
 }
-const tab = ref('Обзор'),
+const tab = computed(() => [...primary, ...extra].find((t) => t === route.query.tab) ?? 'Обзор'),
   modal = ref(''),
   note = ref(''),
   goal = ref(''),
@@ -141,20 +145,53 @@ async function save(fields: Partial<Pick<Student, 'notes' | 'goals' | 'progress'
   const data = { ...draft(s.value), ...fields }
   return run((c) => c.save('students', data, id))
 }
+const pendingEdit = ref<number>()
+function resetNote() {
+  modal.value = ''
+  note.value = ''
+  edit.value = -1
+  draftNote.discard()
+}
+function editNote(index: number) {
+  const item = s.value?.notes[index]
+  if (!item) return
+  if (
+    index !== edit.value &&
+    note.value &&
+    note.value !== s.value?.notes[edit.value]?.body &&
+    pendingEdit.value === undefined
+  ) {
+    pendingEdit.value = index
+    return
+  }
+  pendingEdit.value = undefined
+  if (edit.value !== index) {
+    edit.value = index
+    note.value = item.body
+    draftNote.discard()
+  }
+  nextTick(() => noteField.value?.focus())
+}
 async function remove() {
   if (!s.value) return
-  const fields = modal.value.startsWith('goal')
-    ? { goals: s.value.goals.filter((_, i) => modal.value !== 'goal' + i) }
-    : { notes: s.value.notes.filter((_, i) => modal.value !== 'note' + i) }
-  if (await save(fields)) {
-    if (modal.value.startsWith('goal')) {
+  if (modal.value.startsWith('goal')) {
+    if (await save({ goals: s.value.goals.filter((_, i) => modal.value !== 'goal' + i) }))
       modal.value = ''
-      return
-    }
+    return
+  }
+  const index = Number(modal.value.slice(4))
+  const wasPinned = s.value.notes[index] === pinned.value
+  if (await save({ notes: s.value.notes.filter((_, i) => i !== index) })) {
     modal.value = ''
-    edit.value = -1
-    note.value = ''
-    draftNote.discard()
+    if (wasPinned) setPin()
+    if (edit.value === index) resetNote()
+    else if (draftNote.status.value) {
+      if (edit.value > index) edit.value--
+      draftNote.persist()
+    } else if (edit.value > index) {
+      edit.value--
+      draftNote.discard()
+    }
   }
 }
 async function addGoal() {
@@ -168,22 +205,36 @@ async function addGoal() {
 async function addNote() {
   if (!note.value || !s.value) return
   const notes = [...s.value.notes],
-    item = { date: today.value, body: note.value }
+    item = { date: notes[edit.value]?.date ?? today.value, body: note.value }
+  const wasPinned = edit.value >= 0 && notes[edit.value] === pinned.value
   if (edit.value < 0) notes.unshift(item)
   else notes[edit.value] = item
   if (await save({ notes })) {
-    note.value = ''
-    edit.value = -1
-    draftNote.discard()
+    if (wasPinned) setPin(item)
+    resetNote()
   }
 }
-async function addProgress() {
-  if (
-    s.value &&
-    progress.value.topic &&
-    (await save({ progress: [{ ...progress.value, date: today.value }, ...s.value.progress] }))
-  )
-    progress.value = { topic: '', comment: '', date: today.value, level: 'Изучает' }
+const editingProgress = ref<number>()
+function hasSourceLesson(item: Student['progress'][number]) {
+  return !!item.lessonId && studentLessons.value.some((l) => l.id === item.lessonId)
+}
+function editProgress(item: Student['progress'][number]) {
+  if (!s.value) return
+  if (hasSourceLesson(item)) return go('lesson', item.lessonId)
+  editingProgress.value = s.value.progress.indexOf(item)
+  progress.value = { ...item }
+  topicField.value?.focus()
+}
+function resetProgress() {
+  editingProgress.value = undefined
+  progress.value = { topic: '', comment: '', date: today.value, level: 'Изучает' }
+}
+async function saveProgress() {
+  if (!s.value || !progress.value.topic) return
+  const entries = [...s.value.progress]
+  if (editingProgress.value === undefined) entries.unshift({ ...progress.value, date: today.value })
+  else entries[editingProgress.value] = { ...progress.value }
+  if (await save({ progress: entries })) resetProgress()
 }
 </script>
 <template>
@@ -198,7 +249,17 @@ async function addProgress() {
             <Badge :label="s.status" />
           </div>
           <p>{{ s.subject }} · {{ s.grade }}</p>
-          <span>{{ [s.phone, s.email].filter(Boolean).join(' · ') }}</span>
+          <div v-if="s.phone || s.email" class="flex flex-wrap gap-x-3 gap-y-1">
+            <a
+              v-if="s.phone && /^\+?[\d\s()-]+$/.test(s.phone)"
+              :href="'tel:' + s.phone.replace(/[^+\d]/g, '')"
+              class="underline"
+            >
+              {{ s.phone }}
+            </a>
+            <span v-else-if="s.phone">{{ s.phone }}</span>
+            <a v-if="s.email" :href="'mailto:' + s.email" class="underline">{{ s.email }}</a>
+          </div>
         </div>
       </div>
       <div v-if="write" class="profile-actions">
@@ -358,7 +419,7 @@ async function addProgress() {
           </div>
         </div>
         <Panel
-          v-if="pinned"
+          v-if="write && pinned"
           title="Закреплённая заметка"
           action="Все заметки"
           @open="selectTab('Заметки')"
@@ -377,7 +438,7 @@ async function addProgress() {
             <strong>{{ completed.filter((l) => l.attendance === a).length }}</strong>
           </div>
         </Panel>
-        <Panel title="Последняя заметка к уроку" :hint="last ? format(last.date) : ''">
+        <Panel v-if="write" title="Последняя заметка к уроку" :hint="last ? format(last.date) : ''">
           <p class="note-text">{{ last?.notes || 'Заметок пока нет' }}</p>
         </Panel>
         <Panel v-if="s.about" title="Об ученике">
@@ -387,7 +448,7 @@ async function addProgress() {
     </div>
     <div v-else-if="tab === 'Прогресс'" class="progress-layout">
       <Panel title="Карта знаний" :hint="s.subject + ' · ' + s.grade">
-        <form v-if="write" class="form-grid p-4" @submit.prevent="addProgress">
+        <form v-if="write" class="form-grid p-4" @submit.prevent="saveProgress">
           <label>
             Тема
             <input ref="topicField" v-model.trim="progress.topic" required maxlength="180" />
@@ -402,7 +463,18 @@ async function addProgress() {
             Комментарий
             <textarea v-model="progress.comment" maxlength="8000" />
           </label>
-          <button class="btn primary" :disabled="busy">Сохранить</button>
+          <button class="btn primary" :disabled="busy">
+            {{ editingProgress === undefined ? 'Сохранить' : 'Сохранить изменения' }}
+          </button>
+          <button
+            v-if="editingProgress !== undefined"
+            type="button"
+            class="btn secondary"
+            :disabled="busy"
+            @click="resetProgress"
+          >
+            Отмена
+          </button>
         </form>
         <div v-for="p in topics" :key="p.topic" class="record grid-cols-[1fr_auto]">
           <span>
@@ -412,21 +484,22 @@ async function addProgress() {
           <button
             class="min-h-11 flex items-center justify-between gap-2 text-[var(--accent-ink)]"
             :disabled="!write"
-            @click="
-              () => {
-                progress = { ...p }
-                topicField?.focus()
-              }
-            "
+            @click="editProgress(p)"
           >
             <Badge :label="p.level" />
-            {{ write ? 'Изменить' : '' }}
+            {{ write ? (hasSourceLesson(p) ? 'К уроку' : 'Изменить') : '' }}
           </button>
         </div>
       </Panel>
       <LearningSummary :student="s" :completed="completed" chart />
       <Panel title="История изменений">
-        <div v-for="(p, i) in s.progress" :key="i" class="history-entry">
+        <div
+          v-for="(p, i) in s.progress"
+          :key="i"
+          :id="'progress-' + i"
+          tabindex="-1"
+          class="history-entry"
+        >
           <span>{{ format(p.date) }}</span>
           <div>
             <strong>{{ p.topic }}</strong>
@@ -448,6 +521,8 @@ async function addProgress() {
       v-else-if="tab === 'Домашние задания'"
       title="Домашние задания"
       :hint="'Открыто заданий: ' + activeTasks.length + ' из ' + tasks.length"
+      :action="write ? 'Выдать задание' : ''"
+      @open="go('homework', undefined, { create: '1', student: String(id) })"
     >
       <p v-if="!tasks.length" class="p-5">У ученика пока нет домашних заданий.</p>
       <button
@@ -482,26 +557,15 @@ async function addProgress() {
     </Panel>
     <section v-else class="card notes-panel">
       <h2>Личные заметки</h2>
-      <p>Видны только преподавателю</p>
+      <p>Скрыты в режиме «Только просмотр»</p>
       <form v-if="write" @submit.prevent="addNote">
         <div v-if="draftNote.status.value" class="flex items-center justify-between">
           <span>{{ draftNote.status.value }}</span>
-          <button
-            type="button"
-            class="underline"
-            @click="
-              () => {
-                note = ''
-                edit = -1
-                draftNote.discard()
-              }
-            "
-          >
-            Сбросить
-          </button>
+          <button type="button" class="underline" @click="modal = 'reset-note'">Сбросить</button>
         </div>
         <textarea
           ref="noteField"
+          :disabled="busy"
           v-model.trim="note"
           aria-label="Текст заметки"
           rows="4"
@@ -512,30 +576,37 @@ async function addProgress() {
           {{ edit < 0 ? 'Добавить заметку' : 'Сохранить' }}
         </button>
       </form>
-      <article v-for="(n, i) in s.notes" :key="i">
+      <article v-for="(n, i) in s.notes" :key="i" :id="'note-' + i" tabindex="-1">
         <span>{{ longDate(n.date) }}</span>
         <p>{{ n.body }}</p>
         <div v-if="write" class="flex gap-3 flex-wrap items-center">
           <button class="btn secondary" :disabled="busy" @click="togglePin(n)">
             {{ pinned === n ? 'Открепить' : 'Закрепить' }}
           </button>
-          <button
-            class="btn secondary"
-            @click="
-              () => {
-                edit = i
-                note = n.body
-                noteField?.focus()
-              }
-            "
-          >
-            Изменить
-          </button>
+          <button class="btn secondary" :disabled="busy" @click="editNote(i)">Изменить</button>
           <button @click="modal = 'note' + i">Удалить</button>
         </div>
       </article>
     </section>
-    <Dialog v-if="modal === 'sections'" title="Разделы ученика" @close="modal = ''">
+    <Dialog
+      v-if="pendingEdit !== undefined"
+      title="Заменить черновик заметки?"
+      @close="pendingEdit = undefined"
+    >
+      <p>Если открыть другую заметку, несохранённый текст исчезнет.</p>
+      <div class="modal-actions flex-wrap">
+        <button class="btn secondary" @click="pendingEdit = undefined">Продолжить писать</button>
+        <button class="btn destructive" @click="editNote(pendingEdit)">Заменить черновик</button>
+      </div>
+    </Dialog>
+    <Dialog v-else-if="modal === 'reset-note'" title="Сбросить черновик заметки?" @close="modal = ''">
+      <p>Несохранённый текст исчезнет. Сохранённые заметки останутся.</p>
+      <div class="modal-actions flex-wrap">
+        <button class="btn secondary" @click="modal = ''">Продолжить писать</button>
+        <button class="btn destructive" @click="resetNote">Сбросить черновик</button>
+      </div>
+    </Dialog>
+    <Dialog v-else-if="modal === 'sections'" title="Разделы ученика" @close="modal = ''">
       <div class="quick-list">
         <button v-for="t in extra" :key="t" :aria-pressed="tab === t" @click="selectTab(t)">
           {{ t }}
@@ -560,6 +631,9 @@ async function addProgress() {
         }}
       </p>
       <p>Запись исчезнет из профиля ученика.</p>
+      <p v-if="modal === 'note' + edit && draftNote.status.value">
+        Несохранённые изменения этой заметки тоже удалятся.
+      </p>
       <div class="modal-actions flex-wrap">
         <button class="btn secondary" @click="modal = ''">Оставить</button>
         <button class="btn destructive" :disabled="busy" @click="remove">Подтвердить удаление</button>
@@ -569,6 +643,11 @@ async function addProgress() {
   <p v-else class="empty-state">Ученик не найден</p>
 </template>
 <style scoped>
+.history-entry:focus,
+.notes-panel article:focus {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
 .history-entry > span {
   width: auto;
   white-space: nowrap;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useDraft } from '../app/drafts'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useSpace, draft, useFilter } from '../app/workspace'
 import { format, fullName } from '../shared/domain'
 import { readFile } from '../shared/file'
@@ -15,7 +15,8 @@ import Icon from '../ui/Icon.vue'
 import Pager from '../ui/Pager.vue'
 const props = defineProps<{ studentId?: number }>()
 const route = useRoute()
-const { go, write, busy, error, run, db, today, name } = useSpace()
+const router = useRouter()
+const { write, busy, error, run, db, today, name } = useSpace()
 const form = ref<Draft<'materials'>>(),
   id = ref<number>(),
   q = useFilter('material.q' + props.studentId, ''),
@@ -35,6 +36,16 @@ const recovery = useDraft(
   () => null,
   { skipOpening: true },
 )
+const recipientQuery = ref('')
+function removeRecipient(sid: number, markChanged: () => void) {
+  if (!form.value) return
+  form.value.studentIds = form.value.studentIds.filter((id) => id !== sid)
+  markChanged()
+}
+const recipients = computed(() => {
+  const term = recipientQuery.value.trim().toLowerCase()
+  return db.value.students.filter((s) => fullName(s).toLowerCase().includes(term))
+})
 const types = ['Документ', 'Ссылка', 'Видео']
 const library = ref(false)
 const query = ref('')
@@ -108,6 +119,7 @@ async function assign(m: Material) {
 }
 watch([q, category, type, scope, order], () => (page.value = 1), { flush: 'sync' })
 function open(m?: Material) {
+  recipientQuery.value = ''
   error.value = ''
   id.value = m?.id
   form.value = m
@@ -125,8 +137,9 @@ function open(m?: Material) {
 }
 watch(
   () => route.query.create,
-  (value) => {
+  (value, previous) => {
     if (value && write && !props.studentId) open()
+    else if (previous && form.value && !props.studentId) close()
   },
   { immediate: true },
 )
@@ -140,7 +153,8 @@ function close(discard = false) {
   }
   form.value = undefined
   error.value = ''
-  if (route.query.create && !props.studentId) go('materials')
+  if (route.query.create && !props.studentId)
+    router.replace({ query: { ...route.query, create: undefined } })
 }
 async function load(file?: File) {
   if (!file || !form.value || loading.value) return
@@ -185,11 +199,20 @@ async function save() {
         Назначить из библиотеки
       </button>
       <button class="btn primary" @click="open()">
-        <Icon name="plus" :size="17" />
-        Добавить материал
+        <Icon v-if="!recovery.status.value" name="plus" :size="17" />
+        {{ recovery.status.value ? 'Продолжить черновик' : 'Добавить материал' }}
       </button>
     </div>
   </Heading>
+  <div
+    v-if="recovery.status.value && !form"
+    class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--tint)] px-3 py-2"
+  >
+    <span>
+      {{ recovery.status.value
+      }}{{ pending?.type === 'Документ' ? ' · Файл нужно выбрать заново' : '' }}
+    </span>
+  </div>
   <div class="list-toolbar">
     <div class="search-field">
       <Icon name="search" />
@@ -201,7 +224,7 @@ async function save() {
         aria-label="Поиск материалов"
       />
     </div>
-    <Filters :active="active" @reset="reset">
+    <Filters compact :active="active" @reset="reset">
       <select v-if="!studentId" v-model="assignee" aria-label="Назначение материала">
         <option :value="0">Все материалы</option>
         <option :value="-1">Не назначены</option>
@@ -225,7 +248,8 @@ async function save() {
   </div>
   <div class="flex flex-wrap items-center justify-between gap-x-3 mb-3 text-[var(--sub)]">
     <span role="status">
-      Материалов: {{ shown.length
+      Материалов: {{ shown.length }}{{ category ? ' · ' + category : '' }}{{ type ? ' · ' + type : ''
+      }}{{ order === 'name' ? ' · По названию' : ''
       }}{{ !studentId && assignee ? ' · ' + (assignee === -1 ? 'Не назначены' : name(assignee)) : '' }}
     </span>
     <button
@@ -306,6 +330,7 @@ async function save() {
   <Dialog
     workspace
     v-if="form"
+    v-slot="{ markChanged }"
     :guard="!!id"
     :title="id ? 'Изменить материал' : 'Добавить материал'"
     :busy="busy || loading"
@@ -352,12 +377,37 @@ async function save() {
           <input v-model.trim="form.url" maxlength="2048" type="url" required placeholder="https://" />
         </label>
       </div>
-      <fieldset class="mt-4">
-        <legend>Назначить ученикам</legend>
-        <label v-for="s in db.students" :key="s.id" class="flex items-center gap-2 min-h-10">
-          <input v-model="form.studentIds" type="checkbox" :value="s.id" />
-          {{ fullName(s) }}
-        </label>
+      <fieldset v-if="db.students.length" class="mt-4">
+        <legend>Назначить ученикам · Выбрано: {{ form.studentIds.length }}</legend>
+        <div v-if="form.studentIds.length" class="flex flex-wrap gap-2 my-2">
+          <button
+            v-for="sid in form.studentIds"
+            :key="sid"
+            type="button"
+            class="btn secondary"
+            :aria-label="'Убрать из получателей: ' + name(sid)"
+            @click="removeRecipient(sid, markChanged)"
+          >
+            {{ name(sid) }}
+            <Icon name="close" :size="14" />
+          </button>
+        </div>
+        <input
+          v-model="recipientQuery"
+          @input.stop
+          @change.stop
+          class="w-full my-2"
+          type="search"
+          aria-label="Поиск получателя"
+          placeholder="Имя или фамилия ученика"
+        />
+        <p v-if="!recipients.length" role="status">Ученики не найдены</p>
+        <div class="max-h-52 overflow-y-auto p-1">
+          <label v-for="s in recipients" :key="s.id" class="flex items-center gap-2 min-h-11">
+            <input v-model="form.studentIds" type="checkbox" :value="s.id" />
+            {{ fullName(s) }}
+          </label>
+        </div>
       </fieldset>
       <Actions
         :id="id"

@@ -6,7 +6,7 @@ import Icon from '../ui/Icon.vue'
 import Badge from '../ui/Badge.vue'
 import Pager from '../ui/Pager.vue'
 const props = defineProps<{ items: Lesson[]; scope: string }>()
-const { student, name, go, statusOf } = useSpace()
+const { student, name, go, statusOf, today } = useSpace()
 const page = useFilter<number>('lesson-page.' + props.scope, 1)
 </script>
 <template>
@@ -30,7 +30,12 @@ const page = useFilter<number>('lesson-page.' + props.scope, 1)
         </div>
       </div>
       <div>
-        <strong>{{ l.time }} · {{ l.duration }} мин</strong>
+        <strong>
+          <template v-if="!l.date.startsWith(today.slice(0, 4))">
+            {{ l.date.slice(0, 4) }} г. ·
+          </template>
+          {{ l.time }} · {{ l.duration }} мин
+        </strong>
         <span>{{ l.topic }}</span>
         <span v-if="l.status === 'Завершён' && l.attendance">{{ l.attendance }}</span>
       </div>

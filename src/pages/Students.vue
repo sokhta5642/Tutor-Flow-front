@@ -123,7 +123,7 @@ const shown = computed(
           <small>{{ s.status }} · Уроков: {{ total }}</small>
         </span>
         <span class="when">
-          <strong>{{ n?.time || 'Нет урока' }}</strong>
+          <strong>{{ n?.time || 'Нет планов' }}</strong>
           <small v-if="n">{{ n.date === today ? 'Сегодня' : format(n.date) }}</small>
         </span>
       </button>

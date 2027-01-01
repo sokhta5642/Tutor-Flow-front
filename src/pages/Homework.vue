@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, computed, watch } from 'vue'
 import { useDraft } from '../app/drafts'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { draft, useSpace, useFilter } from '../app/workspace'
 import { currentStatus, format, shift, fullName, initials } from '../shared/domain'
 import { stages, homework as schema, type Homework, type Draft } from '../shared/schema'
@@ -12,6 +12,9 @@ import Actions from '../ui/Actions.vue'
 import Badge from '../ui/Badge.vue'
 import Pager from '../ui/Pager.vue'
 const { db, homework, go, write, run, error, busy, today, student, name } = useSpace()
+const router = useRouter()
+const emptyState = ref<HTMLElement>()
+const grid = ref<HTMLElement>()
 const route = useRoute(),
   page = ref(1),
   tab = useFilter<string>('homework.tab', ''),
@@ -27,8 +30,10 @@ function validation(field: string) {
   return field === issue.value ? { 'aria-invalid': true, 'aria-describedby': 'assignment-error' } : {}
 }
 let pending: Draft<'homework'> | undefined
+// При переходе из профиля используем отдельный черновик этого ученика.
+const recipient = route.query.create && student(Number(route.query.student))?.id
 const recovery = useDraft(
-  'homework.new',
+  recipient ? 'homework.new.' + recipient : 'homework.new',
   () => (id.value ? undefined : form.value),
   (d) => {
     pending = d
@@ -48,7 +53,7 @@ function open(h?: Homework) {
   form.value = h
     ? draft(h)
     : (pending ?? {
-        studentId: 0,
+        studentId: recipient || 0,
         title: '',
         assigned: today.value,
         due: shift(today.value, 7),
@@ -71,21 +76,37 @@ watch(
 )
 watch(
   () => route.query.create,
-  (value) => {
+  (value, previous) => {
     if (value && write) open()
+    else if (previous && form.value && !route.query.edit) void close()
   },
   { immediate: true },
 )
-function close(discard = false) {
+async function close(discard = false) {
   if (!id.value) {
     if (discard) recovery.discard()
     pending = !discard && recovery.status.value ? form.value : undefined
   }
   form.value = undefined
   error.value = ''
-  if (route.query.edit || route.query.create) go('homework')
+  await nextTick()
+  if (route.query.edit || route.query.create) {
+    const back = router.options.history.state.back
+    if (typeof back === 'string') {
+      const source = router.resolve(back)
+      if (
+        source.params.workspace === route.params.workspace &&
+        ['student', 'lesson', 'dashboard'].includes(String(source.name))
+      ) {
+        router.back()
+        return
+      }
+    }
+    await router.replace({ name: 'homework', params: route.params })
+  }
 }
 async function save() {
+  const previousIndex = shown.value.findIndex((h) => h.id === id.value)
   const result = schema.safeParse(form.value)
   if (!result.success) {
     const problem = result.error.issues[0]
@@ -103,9 +124,19 @@ async function save() {
       id.value ? 'Задание обновлено' : 'Задание создано',
     )
   ) {
-    tab.value = ''
-    page.value = id.value ? page.value : Math.ceil(homework.value.length / 9)
-    close(true)
+    const fromLink = route.query.edit || route.query.create
+    if (!id.value && !recipient) {
+      tab.value = ''
+      await nextTick()
+      page.value = Math.max(1, Math.ceil(homework.value.length / 9))
+    }
+    const index = Math.max(0, Math.min(previousIndex, shown.value.length - 1))
+    if (id.value && !fromLink) page.value = 1 + Math.floor(index / 9)
+    await close(true)
+    if (id.value && !fromLink) {
+      const next = grid.value?.querySelectorAll<HTMLButtonElement>('.homework-card .btn')[index % 9]
+      ;(next ?? emptyState.value)?.focus()
+    }
   }
 }
 </script>
@@ -117,7 +148,7 @@ async function save() {
     @create="open()"
   />
   <StatusFilter v-model="tab" label="Статус задания" :options="filters" />
-  <div class="homework-grid">
+  <div ref="grid" class="homework-grid">
     <article v-for="h in shown.slice((page - 1) * 9, page * 9)" :key="h.id" class="homework-card">
       <div class="homework-top">
         <Badge :label="h.status" />
@@ -134,10 +165,27 @@ async function save() {
         <span>Выдано {{ format(h.assigned) }}</span>
         <span>До {{ format(h.due) }}</span>
       </div>
-      <button class="btn secondary" @click="open(h)">Открыть задание</button>
+      <button
+        class="btn secondary"
+        :aria-label="'Открыть задание: ' + h.title + ' · ' + name(h.studentId)"
+        @click="open(h)"
+      >
+        Открыть задание
+      </button>
     </article>
   </div>
-  <p v-if="!shown.length" class="card empty-state">Нет заданий с этим статусом</p>
+  <div v-if="!shown.length" ref="emptyState" tabindex="-1" class="card empty-state">
+    <p role="status">
+      {{
+        !homework.length
+          ? 'Заданий пока нет'
+          : tab === 'На проверке'
+            ? 'Нет работ на проверке'
+            : 'Нет заданий с этим статусом'
+      }}
+    </p>
+    <button v-if="tab" class="btn secondary mt-3" @click="tab = ''">Все задания</button>
+  </div>
   <Pager v-model="page" :count="shown.length" :size="9" />
   <Dialog
     workspace
@@ -156,7 +204,7 @@ async function save() {
       <fieldset class="form-grid" :disabled="!write || busy">
         <label class="full">
           Ученик
-          <select v-model="form.studentId" v-bind="validation('studentId')">
+          <select v-model="form.studentId" :disabled="!!recipient" v-bind="validation('studentId')">
             <option :value="0" disabled>Выберите ученика</option>
             <option v-for="s in db.students" :key="s.id" :value="s.id">{{ fullName(s) }}</option>
           </select>

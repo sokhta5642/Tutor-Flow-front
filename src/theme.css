@@ -26,8 +26,8 @@
   --on-action-border: #ffffff20;
   --nav-hover: #ffffff12;
   --nav-text: #e5f2ee;
-  --nav-caption: #c1d5ce;
-  --nav-selected: #ffffff1a;
+  --nav-caption: var(--mint);
+  --nav-selected: color-mix(in srgb, var(--mint) 20%, var(--forest));
   --type-caption: 12px;
   --type-body: 14px;
   --type-title: 16px;

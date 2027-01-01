@@ -57,7 +57,8 @@ function setup(access: Access, db: Readonly<Ref<Workspace>>, userId: number) {
   const homework = computed(() =>
     db.value.homework.map((h) => ({ ...h, status: currentStatus(h, today.value) })),
   )
-  const student = (id: number) => db.value.students.find((s) => s.id === id)
+  const studentsById = computed(() => new Map(db.value.students.map((s) => [s.id, s])))
+  const student = (id: number) => studentsById.value.get(id)
   const name = (id: number) => {
     const s = student(id)
     return s ? fullName(s) : 'Ученик не найден'

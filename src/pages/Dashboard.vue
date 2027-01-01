@@ -140,7 +140,10 @@ function openMetric(page: string) {
     studentsPage.value = 1
   }
   if (page === 'homework') return openHomework('На проверке')
-  if (page === 'lessons') return openLessons()
+  if (page === 'lessons') {
+    lessonTab.value = ''
+    return go('lessons', undefined, { month: today.value.slice(0, 7) })
+  }
   if (page === 'calendar')
     return go('calendar', undefined, { date: pending.value[0]?.date ?? today.value })
   return go(page)

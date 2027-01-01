@@ -22,15 +22,17 @@ export function useDraft<T>(
     status.value = ''
   }
   function persist(data: T) {
-    if (!write || !key || data === undefined) return
+    if (!write || !key || data === undefined) return false
     try {
       localStorage.setItem(
         storageKey,
         JSON.stringify({ data, base: baseline(), until: Date.now() + 7 * 86400000 }),
       )
       status.value = 'Черновик на устройстве'
+      return true
     } catch {
       status.value = 'Не удалось сохранить черновик на устройстве'
+      return false
     }
   }
   if (write && key) {

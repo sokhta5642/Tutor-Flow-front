@@ -2,13 +2,17 @@
 import { ref } from 'vue'
 import Dialog from './Dialog.vue'
 import Icon from './Icon.vue'
-defineProps<{ active: boolean }>()
+defineProps<{ active: boolean; compact?: boolean }>()
 defineEmits<{ reset: [] }>()
 const show = ref(false)
 </script>
 <template>
-  <div class="inline-filters"><slot /></div>
-  <button class="btn secondary filter-trigger" :class="{ filtered: active }" @click="show = true">
+  <div v-if="!compact" class="inline-filters"><slot /></div>
+  <button
+    class="btn secondary"
+    :class="{ 'filter-trigger': !compact, filtered: active }"
+    @click="show = true"
+  >
     <Icon name="filter" />
     Фильтры{{ active ? ' •' : '' }}
   </button>

@@ -2,7 +2,7 @@
 import { ref, computed, watch, nextTick } from 'vue'
 import { useLessonTimer } from '../app/lessonTimer'
 import { useRoute } from 'vue-router'
-import { draft, useSpace } from '../app/workspace'
+import { draft, useSpace, useUi } from '../app/workspace'
 import { attendance, levels, homework as homeworkSchema, type Lesson } from '../shared/schema'
 import { useDraft } from '../app/drafts'
 import { conducted, longDate, shift, lessonStart, format } from '../shared/domain'
@@ -14,6 +14,7 @@ import Icon from '../ui/Icon.vue'
 const { lessons, go, name, run, write, busy, today, error, db, homework, student, statusOf } =
   useSpace()
 const id = Number(useRoute().params.id)
+const ui = useUi()
 const original = computed(() => lessons.value.find((l) => l.id === id))
 const form = ref(original.value ? draft(original.value) : null)
 const material = computed(() => db.value.materials.find((m) => m.id === form.value?.materialId))
@@ -31,6 +32,7 @@ const dueInput = ref<HTMLInputElement>()
 const invalidField = ref<'title' | 'due'>()
 const confirmation = ref(false)
 const confirmReset = ref(false)
+const confirmClearHomework = ref(false)
 const absent = computed(() => form.value?.attendance && form.value.attendance !== 'Присутствовал')
 function lessonData(l: NonNullable<typeof form.value>) {
   const data = { ...l }
@@ -78,15 +80,17 @@ const { start, elapsed, toggleTimer, resetTimer } = useLessonTimer(
 const override = ref(start.value || elapsed.value ? 'Во время' : '')
 const mode = computed(() => override.value || automatic.value)
 const parts = computed(() => {
+  if (!write) return mode.value === 'Итоги' ? ['outcome', 'plan'] : ['plan', 'outcome']
   if (mode.value === 'Итоги') return ['outcome', 'notes', 'plan']
   if (mode.value === 'Во время') return ['notes', 'plan', 'outcome']
   return ['plan', 'notes', 'outcome']
 })
 const saveActions = computed(() => {
   const finish = { label: done.value ? 'Сохранить изменения' : 'Завершить урок', finish: true }
-  const plan = { label: 'Сохранить план', finish: false }
+  const plan = { label: 'Сохранить без завершения', finish: false }
   if (done.value) return [finish]
-  return mode.value === 'Итоги' ? [finish, plan] : [plan, finish]
+  // При смене режима по таймеру кнопки должны оставаться на своих местах.
+  return [plan, finish]
 })
 const planOpen = ref(mode.value !== 'Итоги'),
   notesOpen = ref(mode.value === 'Во время')
@@ -138,6 +142,7 @@ const {
   },
 )
 function clearHomework() {
+  confirmClearHomework.value = false
   title.value = ''
   defaultDue.value = shift(today.value, 7)
   due.value = defaultDue.value
@@ -192,11 +197,13 @@ async function save(finish: boolean, confirmed = false) {
     if (!marked.value && !original.value?.attendance && l.attendance === 'Присутствовал')
       delete plan.attendance
     saving.value = true
-    const saved = await run((c) => c.save('lessons', plan, id), 'План сохранён')
+    const saved = await run((c) => c.save('lessons', plan, id), 'Урок сохранён без завершения')
     saving.value = false
     if (saved) {
-      if (hasHomework.value) persist()
-      else discard()
+      if (!hasHomework.value) discard()
+      else if (persist()) ui.toast += '. Задание осталось в черновике на устройстве'
+      else
+        error.value = 'Задание не сохранено на устройстве. Скопируйте текст перед уходом со страницы.'
     }
     return
   }
@@ -214,7 +221,8 @@ async function save(finish: boolean, confirmed = false) {
   if (result && !result.success) {
     return showHomeworkError(!title.value.trim() ? 'title' : 'due')
   }
-  if (!done.value && lessonStart(l) > Date.now() && !confirmed) {
+  const future = lessonStart(l) > Date.now()
+  if (!done.value && !confirmed && (future || (!marked.value && !original.value?.attendance))) {
     confirmation.value = true
     return
   }
@@ -365,7 +373,7 @@ async function save(finish: boolean, confirmed = false) {
             <details v-else-if="part === 'notes'" class="quick-notes" :open="notesOpen">
               <summary>
                 Личные заметки
-                <small>Только для преподавателя</small>
+                <small>Скрыты в режиме «Только просмотр»</small>
               </summary>
               <div class="form-grid">
                 <label class="full">
@@ -464,7 +472,7 @@ async function save(finish: boolean, confirmed = false) {
                 v-if="hasHomework"
                 type="button"
                 class="underline min-h-11"
-                @click="clearHomework"
+                @click="confirmClearHomework = true"
               >
                 Очистить задание
               </button>
@@ -497,7 +505,11 @@ async function save(finish: boolean, confirmed = false) {
       >
         <h2 class="hidden text-base font-extrabold lg:block">Сохранение урока</h2>
         <p class="my-3 hidden text-[var(--sub)] lg:block">
-          Результаты будут доступны в истории ученика.
+          {{
+            done
+              ? 'Результаты доступны в истории ученика.'
+              : 'План, заметки и итоги можно сохранить сейчас. Задание будет выдано при завершении урока.'
+          }}
         </p>
         <div v-if="localStatus" class="flex items-center justify-between flex-wrap text-xs gap-1">
           <span role="status">{{ localStatus }}</span>
@@ -508,12 +520,12 @@ async function save(finish: boolean, confirmed = false) {
         <p v-if="error && !edit" role="alert" class="mb-2 text-red-800">{{ error }}</p>
         <div class="flex gap-2 lg:flex-col">
           <button
-            v-for="(action, index) in saveActions"
+            v-for="action in saveActions"
             :key="action.label"
-            class="btn w-full"
+            class="btn w-full h-auto whitespace-normal py-2"
             :type="action.finish ? 'button' : 'submit'"
             :form="action.finish ? undefined : 'outcome'"
-            :class="index === 0 ? 'primary' : 'secondary'"
+            :class="action.finish === (done || mode === 'Итоги') ? 'primary' : 'secondary'"
             :disabled="busy"
             @click="action.finish && save(true)"
           >
@@ -523,6 +535,13 @@ async function save(finish: boolean, confirmed = false) {
       </aside>
     </div>
     <LessonForm v-if="edit" :lesson="original" @close="edit = false" />
+    <Dialog v-if="confirmClearHomework" title="Очистить задание?" @close="confirmClearHomework = false">
+      <p>Название и описание исчезнут, срок выполнения сбросится. Записи урока останутся.</p>
+      <div class="modal-actions flex-wrap">
+        <button class="btn secondary" @click="confirmClearHomework = false">Оставить задание</button>
+        <button class="btn destructive" @click="clearHomework">Очистить задание</button>
+      </div>
+    </Dialog>
     <Dialog v-if="confirmReset" title="Сбросить черновик урока?" @close="confirmReset = false">
       <p>
         Несохранённые изменения плана, итогов, заметок и домашнего задания будут удалены. Сохранённые
@@ -543,15 +562,24 @@ async function save(finish: boolean, confirmed = false) {
         </button>
       </div>
     </Dialog>
-    <Dialog v-if="confirmation" title="Завершить будущий урок?" @close="confirmation = false">
+    <Dialog
+      v-if="confirmation"
+      :title="lessonStart(form) > Date.now() ? 'Завершить будущий урок?' : 'Подтвердите посещение'"
+      :busy="saving"
+      @close="confirmation = false"
+    >
       <p>{{ name(form.studentId) }} · {{ longDate(form.date) }}, {{ form.time }}</p>
       <p class="mt-2">
-        Урок ещё не начался. В историю попадёт отметка «{{ form.attendance }}».{{
+        {{ lessonStart(form) > Date.now() ? 'Урок ещё не начался.' : 'Посещение не отмечено вручную.' }}
+        В историю попадёт отметка «{{ form.attendance }}».{{
           hasHomework ? ' Задание будет создано сразу.' : ''
         }}
+        Вернуть урок в работу нельзя.
       </p>
       <div class="modal-actions flex-wrap">
-        <button class="btn secondary" @click="confirmation = false">Вернуться</button>
+        <button class="btn secondary" :disabled="saving" @click="confirmation = false">
+          Вернуться
+        </button>
         <button class="btn primary" :disabled="busy" @click="save(true, true)">
           Подтвердить завершение
         </button>

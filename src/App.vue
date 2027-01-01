@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/vue-query'
 import { api, ApiError, message } from './shared/api'
 import { mock } from './shared/config'
 import { useUi } from './app/workspace'
+import Dialog from './ui/Dialog.vue'
 import Layout from './app/Layout.vue'
 const route = useRoute(),
   router = useRouter(),
@@ -50,18 +51,40 @@ watch(
 function expire() {
   if (!signedOut.value) clear(false)
 }
+const logoutDrafts = ref(0)
+function requestLogout() {
+  if (pending.value) return
+  const user = session.value?.userId
+  if (user) {
+    try {
+      logoutDrafts.value = Object.keys(localStorage).filter((key) => {
+        if (!key.startsWith('tf.draft.' + user + '.')) return false
+        try {
+          return JSON.parse(localStorage.getItem(key) || 'null')?.until > Date.now()
+        } catch {
+          return true
+        }
+      }).length
+    } catch {
+      // Если хранилище недоступно, всё равно разрешаем выход.
+    }
+  }
+  if (!logoutDrafts.value) void auth()
+}
 function clear(logout: boolean) {
+  logoutDrafts.value = 0
+  const user = session.value?.userId
   if (logout) {
     try {
       for (const key of Object.keys(localStorage))
-        if (key.startsWith('tf.draft.')) localStorage.removeItem(key)
+        if (key.startsWith('tf.draft.' + user + '.')) localStorage.removeItem(key)
     } catch {
       /* Хранилище недоступно */
     }
     try {
       sessionStorage.removeItem(returnKey)
       for (const key of Object.keys(sessionStorage))
-        if (key.startsWith('tf.timer.')) sessionStorage.removeItem(key)
+        if (key.startsWith('tf.timer.' + user + '.')) sessionStorage.removeItem(key)
     } catch {
       /* Хранилище недоступно */
     }
@@ -169,14 +192,14 @@ const {
     <div v-else-if="problem || loadError" role="alert" class="empty-state">
       {{ message(problem || loadError) }}
       <button class="btn secondary" @click="problem ? refetch() : retry()">Повторить</button>
-      <button @click="auth">Выйти</button>
+      <button @click="requestLogout">Выйти</button>
     </div>
     <div v-else-if="session && !access" class="empty-state">
       <p role="alert">Нет доступа к рабочему пространству</p>
       <button v-for="w in session.workspaces" :key="w.id" class="btn secondary" @click="switchTo(w.id)">
         {{ w.name }}
       </button>
-      <button @click="auth">Выйти</button>
+      <button @click="requestLogout">Выйти</button>
     </div>
     <Layout
       v-else-if="access && data && session"
@@ -186,9 +209,27 @@ const {
       :data="data"
       :spaces="session.workspaces"
       @switch="switchTo"
-      @logout="auth"
+      @logout="requestLogout"
     />
     <p v-else role="status" class="empty-state skeleton">Загрузка TutorFlow…</p>
-    <p v-if="error && !signedOut" role="alert" class="toast">{{ error }}</p>
+    <Dialog
+      v-if="logoutDrafts"
+      title="Выйти и удалить черновики?"
+      :busy="pending"
+      :error="error"
+      @close="logoutDrafts = 0"
+    >
+      <p>
+        Несохранённых черновиков на этом устройстве: {{ logoutDrafts }}. При выходе они удалятся из всех
+        ваших рабочих пространств. Сохранённые записи останутся.
+      </p>
+      <div class="modal-actions flex-wrap">
+        <button class="btn secondary" :disabled="pending" @click="logoutDrafts = 0">Остаться</button>
+        <button class="btn destructive" :disabled="pending" @click="auth">
+          Выйти и удалить черновики
+        </button>
+      </div>
+    </Dialog>
+    <p v-if="error && !signedOut && !logoutDrafts" role="alert" class="toast">{{ error }}</p>
   </div>
 </template>

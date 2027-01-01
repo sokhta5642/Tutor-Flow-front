@@ -12,11 +12,8 @@ import StudentForm from '../modules/StudentForm.vue'
 import Icon from '../ui/Icon.vue'
 const props = defineProps<{ userId: number; access: Access; data: Workspace; spaces: Access[] }>()
 defineEmits<{ switch: [id: string]; logout: [] }>()
-const { go, name, homework, lessons, error, busy, write, now, today, run, undo } = provideWorkspace(
-  props.access,
-  toRef(props, 'data'),
-  props.userId,
-)
+const { go, name, homework, lessons, statusOf, error, busy, write, now, today, run, undo } =
+  provideWorkspace(props.access, toRef(props, 'data'), props.userId)
 const route = useRoute(),
   ui = useUi(),
   search = ref(''),
@@ -25,6 +22,7 @@ const route = useRoute(),
   menu = ref<HTMLButtonElement>()
 const searchBox = ref<HTMLInputElement>()
 const searchButton = ref<HTMLButtonElement>()
+const searchShortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K'
 async function openSearch() {
   show.value = true
   await nextTick()
@@ -144,28 +142,85 @@ watch(
   },
 )
 const count = computed(() => homework.value.filter((h) => h.status === 'На проверке').length)
-const results = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return []
-  return [
-    ...props.data.students.map((s) => ({
-      title: fullName(s),
+const expanded = ref(false)
+const highlighted = ref(0)
+const searchPanel = ref<HTMLElement>()
+const studentIndex = computed(() =>
+  props.data.students.map((s) => {
+    const title = fullName(s)
+    return {
+      title,
       meta: s.subject,
+      group: 'Ученики',
+      text: (title + ' ' + s.subject).toLowerCase(),
       open: () => go('student', s.id),
-    })),
-    ...lessons.value.map((l) => ({
+    }
+  }),
+)
+const lessonIndex = computed(() =>
+  lessons.value.map((l) => {
+    const year = l.date.slice(0, 4)
+    const date = format(l.date) + (today.value.startsWith(year) ? '' : ' ' + year)
+    const meta = name(l.studentId) + ' · ' + date + ', ' + l.time
+    return {
+      lesson: l,
       title: l.topic,
-      meta: name(l.studentId) + ' · ' + format(l.date) + ', ' + l.time,
+      meta,
+      text: (l.topic + ' ' + meta).toLowerCase(),
       open: () => go('lesson', l.id),
-    })),
-  ]
-    .filter((i) => (i.title + ' ' + i.meta).toLowerCase().includes(q))
-    .slice(0, 6)
+    }
+  }),
+)
+const orderedLessons = computed(() => {
+  const live = [],
+    upcoming = [],
+    past = []
+  for (const item of lessonIndex.value) {
+    const status = statusOf(item.lesson)
+    if (status === 'Идёт сейчас') live.push({ ...item, group: 'Сейчас' })
+    else if (['Запланирован', 'Перенесён'].includes(status))
+      upcoming.push({ ...item, group: 'Ближайшие уроки' })
+    else past.push({ ...item, group: 'История уроков' })
+  }
+  return [...live, ...upcoming, ...past.reverse()]
 })
-function openFirst() {
-  if (!results.value.length) return
+const matches = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  if (!q) return { students: [], events: [], total: 0 }
+  const people = studentIndex.value.filter((s) => s.text.includes(q))
+  const events = orderedLessons.value.filter((l) => l.text.includes(q))
+  return { students: people, events, total: people.length + events.length }
+})
+const results = computed(() => {
+  const { students, events } = matches.value
+  if (expanded.value) return [...students, ...events]
+  const preview = students.slice(0, Math.max(3, 6 - events.length))
+  return [...preview, ...events.slice(0, 6 - preview.length)]
+})
+watch([search, show], () => {
+  expanded.value = false
+  highlighted.value = 0
+  if (searchPanel.value) searchPanel.value.scrollTop = 0
+})
+function moveResult(delta: number) {
+  const length = results.value.length
+  if (!length) return
+  show.value = true
+  highlighted.value = (highlighted.value + delta + length) % length
+  nextTick(() =>
+    document.getElementById('search-match-' + highlighted.value)?.scrollIntoView({ block: 'nearest' }),
+  )
+}
+function chooseResult(index: number) {
+  if (!show.value || !results.value[index]) return
+  results.value[index].open()
   show.value = false
-  results.value[0].open()
+}
+function showAllResults() {
+  expanded.value = true
+  highlighted.value = 0
+  searchBox.value?.focus()
+  if (searchPanel.value) searchPanel.value.scrollTop = 0
 }
 const alerts = computed(() => {
   const s = teacher.value
@@ -180,15 +235,17 @@ const alerts = computed(() => {
       .filter((l) => {
         const diff = Date.parse(l.date + 'T' + l.time) - now.value.getTime()
         return (
-          s.remind &&
-          l.date === today.value &&
-          ['Запланирован', 'Перенесён'].includes(l.status) &&
-          diff > 0 &&
-          diff <= 1800000
+          s.remind && ['Запланирован', 'Перенесён'].includes(l.status) && diff > 0 && diff <= 1800000
         )
       })
       .map((l) => ({
-        label: l.time + ' · ' + name(l.studentId) + ' · ' + l.topic,
+        label:
+          (l.date === today.value ? '' : 'Завтра, ') +
+          l.time +
+          ' · ' +
+          name(l.studentId) +
+          ' · ' +
+          l.topic,
         open: () => go('lesson', l.id),
       })),
   ]
@@ -327,11 +384,21 @@ watch(
         <form
           role="search"
           class="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg)] px-3 text-[var(--sub)]"
-          @submit.prevent="openFirst"
+          @submit.prevent="chooseResult(highlighted)"
         >
           <Icon name="search" :size="17" />
           <input
             ref="searchBox"
+            role="combobox"
+            autocomplete="off"
+            aria-autocomplete="list"
+            :aria-expanded="!!(show && search.trim())"
+            :aria-controls="show && search.trim() ? 'search-matches' : undefined"
+            :aria-activedescendant="
+              show && results[highlighted] ? 'search-match-' + highlighted : undefined
+            "
+            @keydown.down.prevent="moveResult(1)"
+            @keydown.up.prevent="moveResult(-1)"
             aria-keyshortcuts="Control+k Meta+k"
             v-model="search"
             class="w-full min-w-0 text-sm"
@@ -340,7 +407,7 @@ watch(
             @focus="show = true"
             @input="show = true"
           />
-          <kbd class="hidden xl:block shrink-0 text-xs">Ctrl K</kbd>
+          <kbd class="hidden xl:block shrink-0 text-xs">{{ searchShortcut }}</kbd>
           <button
             v-if="narrow"
             class="icon-btn"
@@ -352,6 +419,15 @@ watch(
             <Icon name="close" />
           </button>
         </form>
+        <span class="sr-only" role="status">
+          {{
+            show && search.trim()
+              ? results.length
+                ? 'Показано результатов: ' + results.length
+                : 'Ничего не найдено'
+              : ''
+          }}
+        </span>
         <div v-if="show && !search.trim() && write" class="search-actions card absolute">
           <button
             v-for="[id, title, icon] in shortcuts"
@@ -370,23 +446,44 @@ watch(
         </div>
         <div
           v-if="show && search.trim()"
-          class="absolute top-full right-0 z-20 mt-2 w-full rounded-lg border border-[var(--border)] bg-white p-1.5 shadow-lg"
+          ref="searchPanel"
+          class="search-results absolute top-full right-0 z-20 mt-2 w-full rounded-lg border border-[var(--border)] bg-white p-1.5 shadow-lg"
         >
+          <div id="search-matches" role="listbox" aria-label="Результаты поиска">
+            <template v-for="(r, i) in results" :key="i">
+              <p
+                v-if="r.group !== results[i - 1]?.group"
+                role="presentation"
+                class="px-2 pt-2 pb-1 text-xs font-bold text-[var(--sub)]"
+              >
+                {{ r.group }}
+              </p>
+              <button
+                type="button"
+                role="option"
+                tabindex="-1"
+                :id="'search-match-' + i"
+                :aria-selected="highlighted === i"
+                class="block min-h-11 w-full rounded-md px-2 py-1.5 text-left hover:bg-slate-50"
+                :class="{ 'bg-[var(--control-selected)]': highlighted === i }"
+                @mousedown.prevent
+                @click="chooseResult(i)"
+              >
+                <strong class="block">{{ r.title }}</strong>
+                <span class="text-sm text-[var(--sub)]">{{ r.meta }}</span>
+              </button>
+            </template>
+          </div>
           <button
-            v-for="(r, i) in results"
-            :key="i"
-            class="block min-h-11 w-full px-2 text-left hover:bg-slate-50"
+            v-if="matches.total > results.length"
+            type="button"
+            class="min-h-11 w-full font-bold text-[var(--accent-ink)]"
             @mousedown.prevent
-            @click="
-              () => {
-                r.open()
-                show = false
-              }
-            "
+            @click="showAllResults"
           >
-            {{ r.title }} · {{ r.meta }}
+            Все результаты ({{ matches.total }})
           </button>
-          <p v-if="!results.length">Ничего не найдено</p>
+          <p v-if="!results.length" class="p-2">Ничего не найдено</p>
         </div>
       </div>
       <div v-if="alerts.length" ref="notifications" class="relative">
@@ -423,7 +520,7 @@ watch(
       <RouterView v-slot="{ Component }">
         <component
           :is="Component"
-          :key="route.path"
+          :key="route.name === 'homework' && route.query.student ? route.fullPath : route.path"
           v-bind="
             route.name === 'settings'
               ? {

@@ -123,8 +123,17 @@ const filtered = computed(() =>
       (!status.value || status.value === statusOf(l)),
   ),
 )
-const visible = computed(() => filtered.value.filter((l) => days.value.includes(l.date)))
+const visible = computed(() =>
+  filtered.value.filter((l) =>
+    month.value ? l.date.startsWith(focus.value.slice(0, 7)) : days.value.includes(l.date),
+  ),
+)
 const filteredDays = computed(() => scheduleIndex(filtered.value))
+const hiddenWeekends = computed(() =>
+  month.value && !db.value.settings.weekends
+    ? visible.value.filter((lesson) => !days.value.includes(lesson.date)).length
+    : 0,
+)
 function entries(d: string) {
   return filteredDays.value.get(d) ?? []
 }
@@ -153,7 +162,7 @@ const hours = computed(() =>
 const current = computed(() => now.value.getHours() * 60 + now.value.getMinutes())
 const endLabel = (l: Lesson) => clockTime(lessonStart(l) + l.duration * 60000)
 const label = (l: Lesson) =>
-  [l.time, name(l.studentId), l.topic, statusOf(l), l.duration + ' мин'].join(', ')
+  [l.time, name(l.studentId), l.topic, statusOf(l), l.duration + ' мин', longDate(l.date)].join(', ')
 const scale = computed(() => (view.value === 'День' ? 1.6 : 2.2))
 function lanes(d: string) {
   const grouped: Lesson[][] = []
@@ -300,7 +309,10 @@ function resizeEnd(l: Lesson) {
           <option v-for="s in [...statuses, 'Идёт сейчас', 'Нужны итоги']" :key="s">{{ s }}</option>
         </select>
       </Filters>
-      <span role="status" class="text-[var(--sub)]">Уроков: {{ visible.length }}</span>
+      <span role="status" class="text-[var(--sub)]">
+        Уроков: {{ visible.length }}
+        <template v-if="hiddenWeekends">· Из них скрыто в выходные: {{ hiddenWeekends }}</template>
+      </span>
     </div>
     <button v-if="student || status" class="clear-filters" @click="reset">
       {{ [student ? name(student) : '', status].filter(Boolean).join(' · ') }} · Сбросить фильтры
@@ -406,7 +418,7 @@ function resizeEnd(l: Lesson) {
               </button>
               <button
                 class="icon-btn"
-                :aria-label="'Быстрый просмотр: ' + l.topic"
+                :aria-label="'Быстрый просмотр: ' + l.topic + ', ' + longDate(l.date)"
                 @click="preview = l"
               >
                 <Icon name="more" />
@@ -501,13 +513,17 @@ function resizeEnd(l: Lesson) {
                 <span class="event-topic">{{ l.topic }}</span>
                 <span class="event-status">{{ statusOf(l) }}</span>
               </button>
-              <button class="peek" :aria-label="'Быстрый просмотр: ' + l.topic" @click="preview = l">
+              <button
+                class="peek"
+                :aria-label="'Быстрый просмотр: ' + l.topic + ', ' + longDate(l.date)"
+                @click="preview = l"
+              >
                 <Icon name="more" :size="16" />
               </button>
               <button
                 v-if="write && planned(l)"
                 class="resize"
-                :aria-label="'Изменить длительность: ' + l.topic"
+                :aria-label="'Изменить длительность: ' + l.topic + ', ' + longDate(l.date)"
                 @pointerdown.prevent="resizeStart($event, l)"
                 @pointermove="resizeMove($event, l)"
                 @pointerup="resizeEnd(l)"
